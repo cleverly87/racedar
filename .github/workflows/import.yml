@@ -33,7 +33,7 @@ jobs:
     env:
       TARGET_PATH: ${{ (github.event.inputs.target == 'production') && secrets.PRODUCTION_PATH || secrets.STAGING_PATH }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up SSH
         run: |
