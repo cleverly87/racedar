@@ -1,0 +1,5 @@
+name,slug,club,prev_clubs,category,events,k5_track,k5_road,k10_track,k10_road,extra1_label,extra1,extra2_label,extra2,highlight,coach_links,social_links,po10_url,checked_on,consent
+Demo Runner One,demo-runner-one,Swansea Harriers,,Senior men,5000m · 10km · XC,14:05.00,14:20,29:30.00,29:45,Half marathon PB,65:40,,,PLAYGROUND DEMO ONLY: not a real athlete,,,,2026-12-18,yes
+Demo Runner Two,demo-runner-two,Cardiff Athletics,,Senior women,10km · Half,16:10.00,16:25,33:40.00,33:55,Half marathon PB,74:10,,,PLAYGROUND DEMO ONLY: not a real athlete,,,,2026-12-18,yes
+Demo Runner Three,demo-runner-three,Neath Harriers,,Masters (V40),10 mile · Half,15:20.00,15:35,31:50.00,32:05,10 mile PB,54:30,,,PLAYGROUND DEMO ONLY: not a real athlete,,,,2026-12-18,yes
+Demo Runner Four,demo-runner-four,Aberystwyth AC,,Senior men,XC · Mountain,,15:10,,31:20,,,,,PLAYGROUND DEMO ONLY: not a real athlete,,,,2026-12-18,yes

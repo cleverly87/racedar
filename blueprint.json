@@ -1,0 +1,126 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "meta": {
+    "title": "racedar test site",
+    "description": "Installs the racedar plugin and theme from GitHub and loads the sample Welsh data.",
+    "author": "cleverly87",
+    "categories": [
+      "Site"
+    ]
+  },
+  "landingPage": "/",
+  "preferredVersions": {
+    "php": "8.3",
+    "wp": "latest"
+  },
+  "features": {
+    "networking": true
+  },
+  "steps": [
+    {
+      "step": "setSiteOptions",
+      "options": {
+        "blogname": "racedar (Playground test)",
+        "blogdescription": "UK running fixtures",
+        "permalink_structure": "/%postname%/",
+        "timezone_string": "Europe/London"
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "git:directory",
+        "url": "https://github.com/cleverly87/racedar",
+        "ref": "HEAD",
+        "path": "racedar-core"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installTheme",
+      "themeData": {
+        "resource": "git:directory",
+        "url": "https://github.com/cleverly87/racedar",
+        "ref": "HEAD",
+        "path": "racedar-theme"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "mkdir",
+      "path": "/wordpress/wp-content/uploads/racedar-data"
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/uploads/racedar-data/clubs-wales.csv",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/cleverly87/racedar/HEAD/data/clubs-wales.csv"
+      }
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/uploads/racedar-data/sources-wales.csv",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/cleverly87/racedar/HEAD/data/sources-wales.csv"
+      }
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/uploads/racedar-data/races-wales.csv",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/cleverly87/racedar/HEAD/data/races-wales.csv"
+      }
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/uploads/racedar-data/athletes.csv",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/cleverly87/racedar/HEAD/data/athletes.csv"
+      }
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/uploads/racedar-data/demo-athletes.csv",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/cleverly87/racedar/HEAD/playground/demo-athletes.csv"
+      }
+    },
+    {
+      "step": "wp-cli",
+      "command": "wp racedar import clubs /wordpress/wp-content/uploads/racedar-data/clubs-wales.csv"
+    },
+    {
+      "step": "wp-cli",
+      "command": "wp racedar import sources /wordpress/wp-content/uploads/racedar-data/sources-wales.csv"
+    },
+    {
+      "step": "wp-cli",
+      "command": "wp racedar import races /wordpress/wp-content/uploads/racedar-data/races-wales.csv"
+    },
+    {
+      "step": "wp-cli",
+      "command": "wp racedar import athletes /wordpress/wp-content/uploads/racedar-data/athletes.csv"
+    },
+    {
+      "step": "wp-cli",
+      "command": "wp racedar import athletes /wordpress/wp-content/uploads/racedar-data/demo-athletes.csv"
+    },
+    {
+      "step": "wp-cli",
+      "command": "wp rewrite flush"
+    },
+    {
+      "step": "login",
+      "username": "admin"
+    }
+  ]
+}

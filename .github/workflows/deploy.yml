@@ -1,0 +1,90 @@
+name: Deploy
+
+# Push to main → checks run, then the plugin and theme are copied to STAGING.
+# Run manually and choose "production" → copied to the LIVE site (needs your approval
+# if you've set up the "production" environment with a required reviewer).
+
+on:
+  push:
+    branches: [main]
+    paths: ['racedar-core/**', 'racedar-theme/**', 'scripts/**', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+concurrency:
+  group: deploy-${{ github.event.inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+# Least privilege: the workflow can read the code and nothing else in GitHub.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: none
+      - name: PHP syntax check
+        run: find racedar-core racedar-theme -name '*.php' -print0 | xargs -0 -n1 php -l
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: JavaScript syntax check
+        run: node --check racedar-theme/assets/js/racedar.js
+
+  deploy:
+    needs: check
+    # Skipped until the hosting is set up: add a repository variable DEPLOY_ENABLED = true
+    # (Settings → Secrets and variables → Actions → Variables) once the SSH secrets are in.
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target || 'staging' }}
+    env:
+      TARGET_PATH: ${{ (github.event.inputs.target == 'production') && secrets.PRODUCTION_PATH || secrets.STAGING_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Add map library and fonts (self-hosted)
+        run: bash scripts/vendor.sh
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Pin the server's identity so a fake server can't receive the deploy (see docs/SECURITY.md).
+          if [ -n "${{ secrets.SSH_KNOWN_HOSTS }}" ]; then
+            echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          else
+            echo "::warning::SSH_KNOWN_HOSTS secret not set; trusting the server's key on first sight."
+            ssh-keyscan -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+          fi
+
+      - name: Copy plugin and theme
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key -p ${{ secrets.SSH_PORT }}"
+          DEST="${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${TARGET_PATH}"
+          rsync -az --delete -e "$SSH" racedar-core/  "$DEST/wp-content/plugins/racedar-core/"
+          rsync -az --delete -e "$SSH" --exclude 'README.md' racedar-theme/ "$DEST/wp-content/themes/racedar/"
+
+      - name: Refresh WordPress
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            "cd '${TARGET_PATH}' && (wp rewrite flush && wp cache flush) || echo 'WP-CLI not available: flush permalinks in Settings → Permalinks if pages 404.'"
+
+      - name: Remove key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

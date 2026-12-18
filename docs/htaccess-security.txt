@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# Block 1: add to the TOP of the site's main .htaccess (above "# BEGIN WordPress")
+# ---------------------------------------------------------------------------
+
+# No folder listings
+Options -Indexes
+
+# XML-RPC is switched off (racedar doesn't use it)
+<Files xmlrpc.php>
+	Require all denied
+</Files>
+
+# Protect config and install files
+<FilesMatch "^(wp-config\.php|readme\.html|license\.txt|wp-config-sample\.php)$">
+	Require all denied
+</FilesMatch>
+
+# Hidden files (.env, .git, .htaccess …), except the .well-known folder used by SSL and security.txt
+RewriteEngine On
+RewriteRule "(^|/)\.(?!well-known/)" - [F]
+
+# Security headers for files WordPress doesn't serve itself (images, CSS, JS)
+# (Pages get their headers from racedar core, so these only apply to static files.)
+<IfModule mod_headers.c>
+	<FilesMatch "\.(css|js|png|jpe?g|gif|webp|avif|svg|ico|woff2?|pdf)$">
+		Header set X-Content-Type-Options "nosniff"
+		Header set Referrer-Policy "strict-origin-when-cross-origin"
+	</FilesMatch>
+</IfModule>
+
+
+# ---------------------------------------------------------------------------
+# Block 2: save as wp-content/uploads/.htaccess (a new file)
+# Uploaded files should be images and documents, never code that runs.
+# ---------------------------------------------------------------------------
+
+<FilesMatch "\.(php|phtml|php\d|phar|pl|py|cgi|sh)$">
+	Require all denied
+</FilesMatch>

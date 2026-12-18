@@ -1,0 +1,77 @@
+name: Import data
+
+# Run manually from the Actions tab. Copies the CSVs in data/ to the server (outside the
+# public web folder) and runs the racedar importers. Always try a dry run first.
+# A real run takes a database backup before importing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which site
+        type: choice
+        options: [staging, production]
+        default: staging
+      dataset:
+        description: What to import (all = clubs, sources, races, athletes in that order)
+        type: choice
+        options: [all, clubs, sources, races, athletes]
+        default: all
+      dry_run:
+        description: Dry run (report only, change nothing)
+        type: boolean
+        default: true
+
+# Least privilege: the workflow can read the code and nothing else in GitHub.
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target }}
+    env:
+      TARGET_PATH: ${{ (github.event.inputs.target == 'production') && secrets.PRODUCTION_PATH || secrets.STAGING_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Pin the server's identity so a fake server can't receive the deploy (see docs/SECURITY.md).
+          if [ -n "${{ secrets.SSH_KNOWN_HOSTS }}" ]; then
+            echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          else
+            echo "::warning::SSH_KNOWN_HOSTS secret not set; trusting the server's key on first sight."
+            ssh-keyscan -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+          fi
+
+      - name: Copy data files (outside the web folder)
+        run: |
+          rsync -az --delete -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.SSH_PORT }}" data/ \
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:racedar-data/"
+
+      - name: Back up, then import
+        run: |
+          DRY="${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}"
+          SET="${{ github.event.inputs.dataset }}"
+          ssh -i ~/.ssh/deploy_key -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" bash -s <<EOF
+          set -e
+          cd '${TARGET_PATH}'
+          if [ -z "$DRY" ]; then
+            mkdir -p ~/racedar-backups
+            wp db export ~/racedar-backups/before-import-\$(date +%Y%m%d-%H%M%S).sql
+            echo "Backup saved in ~/racedar-backups"
+          fi
+          run() { echo "== \$1 =="; wp racedar import "\$1" ~/racedar-data/"\$2" $DRY; }
+          if [ "$SET" = all ] || [ "$SET" = clubs ];    then run clubs clubs-wales.csv; fi
+          if [ "$SET" = all ] || [ "$SET" = sources ];  then run sources sources-wales.csv; fi
+          if [ "$SET" = all ] || [ "$SET" = races ];    then run races races-wales.csv; fi
+          if [ "$SET" = all ] || [ "$SET" = athletes ]; then run athletes athletes.csv; fi
+          EOF
+
+      - name: Remove key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

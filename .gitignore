@@ -1,0 +1,13 @@
+.DS_Store
+Thumbs.db
+*.log
+*.sql
+*.zip
+node_modules/
+.env
+.idea/
+.vscode/
+
+# Added at deploy time by scripts/vendor.sh
+racedar-theme/assets/vendor/
+racedar-theme/assets/fonts/*.woff2

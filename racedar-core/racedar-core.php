@@ -1,0 +1,112 @@
+<?php
+/**
+ * Plugin Name: racedar core
+ * Description: Races, clubs, athletes and fixture sources for racedar, with the nightly source checker, data API, forms and importers.
+ * Version: 0.4.0
+ * Requires at least: 6.4
+ * Requires PHP: 8.0
+ * Author: racedar
+ * Text Domain: racedar
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'RACEDAR_VERSION', '0.4.0' );
+define( 'RACEDAR_DIR', plugin_dir_path( __FILE__ ) );
+define( 'RACEDAR_URL', plugin_dir_url( __FILE__ ) );
+
+require_once RACEDAR_DIR . 'includes/helpers.php';
+require_once RACEDAR_DIR . 'includes/security.php';
+require_once RACEDAR_DIR . 'includes/post-types.php';
+require_once RACEDAR_DIR . 'includes/fields.php';
+require_once RACEDAR_DIR . 'includes/roles.php';
+require_once RACEDAR_DIR . 'includes/settings.php';
+require_once RACEDAR_DIR . 'includes/checker.php';
+require_once RACEDAR_DIR . 'includes/admin-sources.php';
+require_once RACEDAR_DIR . 'includes/rest.php';
+require_once RACEDAR_DIR . 'includes/forms.php';
+require_once RACEDAR_DIR . 'includes/invites.php';
+require_once RACEDAR_DIR . 'includes/elite-enquiry.php';
+require_once RACEDAR_DIR . 'includes/tracking.php';
+require_once RACEDAR_DIR . 'includes/importer.php';
+require_once RACEDAR_DIR . 'includes/admin-import.php';
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once RACEDAR_DIR . 'includes/cli.php';
+}
+
+register_activation_hook( __FILE__, function () {
+	racedar_register_post_types();
+	racedar_register_taxonomies();
+	racedar_seed_terms();
+	racedar_add_roles();
+	racedar_create_pages();
+	racedar_go_rewrite();
+	if ( ! wp_next_scheduled( 'racedar_check_sources' ) ) {
+		wp_schedule_event( strtotime( 'tomorrow 02:15' ), 'daily', 'racedar_check_sources' );
+	}
+	flush_rewrite_rules();
+} );
+
+/** Pages the theme links to. Created once; edit their wording freely afterwards. */
+function racedar_create_pages() {
+	$pages = array(
+		'corrections'    => array( 'Corrections and removals', "Spot something wrong on an athlete profile? Ask us to correct or remove it.\n\n[racedar_correction_form]" ),
+		'pro-races'      => array( 'Pro races', 'Elite professional races around the world: how elite athletes get in, and who to contact. Listed separately from the main calendar.' ),
+		'race-organisers' => array( 'Race organisers', "<p>List your race on racedar for free, see how many runners we send you, and invite athletes to your race.</p>
+
+<h2 id=\"add-race\">Add your race</h2>
+<p>Send us the details and we'll add it to the calendar once checked.</p>
+
+[racedar_submit_race]
+
+<h2 id=\"invite\">Invite athletes</h2>
+<p>Choose your race, pick the athletes you'd like and set out what you're offering. We'll pass the invitation on and come back to you with who's interested.</p>
+
+[racedar_invite_form]" ),
+		'organiser-terms' => array( 'Organiser terms', racedar_terms_draft() ),
+		'injury-science' => array( 'Injury & science', 'Coming soon: how injuries happen, sensible training to prevent fatigue, and the science behind it.' ),
+		'privacy'        => array( 'Privacy', "racedar lists races and senior athletes using public race data only. We don't hold dates of birth, addresses or contact details, and there are no user accounts.\n\nCorrection and removal requests are emailed to us and not stored on the site. Your area for \"races near you\" is kept in a cookie in your own browser.\n\n[Add your contact details and full privacy notice here before launch.]" ),
+	);
+	foreach ( $pages as $slug => $page ) {
+		if ( ! get_page_by_path( $slug ) ) {
+			wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $page[0], 'post_content' => $page[1] ) );
+		}
+	}
+}
+
+/** First draft of the organiser terms. Edit the page in WordPress; get it checked before charging anyone. */
+function racedar_terms_draft() {
+	return <<<'TERMS'
+<p><strong>DRAFT: these terms are not in force yet. The fee and the details below are still to be decided.</strong></p>
+
+<h2>1. What racedar does</h2>
+<p>When you send an invitation request, racedar passes your invitation to the athletes you named (and, if you asked, to other suitable athletes) and tells you who is interested. racedar puts you in touch. Arrangements are then made directly between you and the athlete.</p>
+
+<h2>2. What you agree to</h2>
+<ul>
+<li>The package you describe (entry, travel, accommodation, appearance fee, prize money, bonuses) is a genuine offer, and you will honour it for any athlete who accepts it.</li>
+<li>You pay the athlete directly, as you agree with them.</li>
+<li>You will tell racedar which introduced athletes started your race, and let racedar check this against the official results.</li>
+</ul>
+
+<h2>3. racedar's fee</h2>
+<p>racedar's fee is a finder's fee, and it is only due if an athlete introduced by racedar <strong>turns up and runs</strong> in your race (starts the race). For each such athlete you pay racedar <strong>[amount to be confirmed]</strong>. racedar will invoice you after the race, payable within <strong>[30]</strong> days.</p>
+<p>An athlete counts as introduced by racedar if racedar passed on your invitation, or put you in touch, in the <strong>[12]</strong> months before the race. The fee applies to that race and to any of your races in that period.</p>
+<p>No fee is due if the athlete doesn't start, for any reason, including withdrawing beforehand. racedar is not the athlete's agent and does not represent the athlete.</p>
+
+<h2>4. No guarantees</h2>
+<p>racedar can't guarantee that any athlete will accept, take part or achieve a particular result. Athletes make their own decisions.</p>
+
+<h2>5. Contact details</h2>
+<p>racedar doesn't hold or share athletes' contact details. Athletes choose whether to get in touch with you.</p>
+
+<h2>6. Changes</h2>
+<p>racedar may update these terms. The version in force when you send a request applies to that request.</p>
+TERMS;
+}
+
+register_deactivation_hook( __FILE__, function () {
+	wp_clear_scheduled_hook( 'racedar_check_sources' );
+	flush_rewrite_rules();
+} );
