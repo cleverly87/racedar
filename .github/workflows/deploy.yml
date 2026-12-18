@@ -35,7 +35,7 @@ jobs:
           tools: none
       - name: PHP syntax check
         run: find racedar-core racedar-theme -name '*.php' -print0 | xargs -0 -n1 php -l
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
       - name: JavaScript syntax check
@@ -53,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
 
