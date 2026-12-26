@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RACEDAR_THEME_VERSION', '0.1.0' );
+define( 'RACEDAR_THEME_VERSION', '0.2.0' );
 
 add_action( 'after_setup_theme', function () {
 	add_theme_support( 'title-tag' );
@@ -26,6 +26,9 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_enqueue_script( 'leaflet', $base . 'leaflet.js', array(), '1.9.4', true );
 		$deps[] = 'leaflet';
 	}
+	if ( wp_script_is( 'racedar-lookup', 'registered' ) ) {
+		$deps[] = 'racedar-lookup'; // search boxes, from the racedar core plugin
+	}
 	wp_enqueue_script( 'racedar', get_theme_file_uri( 'assets/js/racedar.js' ), $deps, RACEDAR_THEME_VERSION, true );
 	wp_localize_script( 'racedar', 'racedarData', array(
 		'api'   => esc_url_raw( rest_url( 'racedar/v1/' ) ),
@@ -42,6 +45,61 @@ function racedar_towns() {
 		array( 'Merthyr Tydfil', 51.75, -3.38 ), array( 'Aberystwyth', 52.41, -4.08 ), array( 'Haverfordwest', 51.80, -4.97 ),
 		array( 'Brecon', 51.95, -3.39 ), array( 'Bangor', 53.23, -4.13 ), array( 'Wrexham', 53.05, -2.99 ),
 	);
+}
+
+/**
+ * The race finder and the legends page run their own paged searches, so WordPress's built-in
+ * query for those archives only needs to confirm the page exists. Keep it to one row.
+ */
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( ! is_admin() && $q->is_main_query() && ( $q->is_post_type_archive( array( 'race', 'athlete' ) ) || $q->is_tax( array( 'race_type', 'region' ) ) ) ) {
+		$q->set( 'posts_per_page', 1 );
+		$q->set( 'no_found_rows', true );
+	}
+} );
+
+/** Finder page link with these filters (empty values left out). Paging uses ?pg= so it never clashes with WordPress's own /page/2/. */
+function racedar_finder_link( array $params ) {
+	$base = get_post_type_archive_link( 'race' ) ?: home_url( '/races/' );
+	return add_query_arg( array_map( 'rawurlencode', array_filter( $params, fn( $v ) => '' !== (string) $v && false !== $v && null !== $v ) ), $base );
+}
+
+/** The next 12 months, for the finder's month filter: [ 'YYYY-MM' => 'January 2027', … ] */
+function racedar_next_months() {
+	$out   = array();
+	$start = strtotime( wp_date( 'Y-m-01' ) );
+	for ( $i = 0; $i < 12; $i++ ) {
+		$t                         = strtotime( "+$i month", $start );
+		$out[ gmdate( 'Y-m', $t ) ] = gmdate( 'F Y', $t );
+	}
+	return $out;
+}
+
+/** Page links: « Previous  1 2 3 … 9  Next ». $link( n ) gives the URL of page n. */
+function racedar_pager( $page, $pages, callable $link, $label = 'Pages' ) {
+	if ( $pages < 2 ) {
+		return '';
+	}
+	$show = array_unique( array_filter( array( 1, $page - 1, $page, $page + 1, $pages ), fn( $n ) => $n >= 1 && $n <= $pages ) );
+	sort( $show );
+	$out  = '<nav class="pager" aria-label="' . esc_attr( $label ) . '">';
+	if ( $page > 1 ) {
+		$out .= '<a class="rd-btn" rel="prev" href="' . esc_url( $link( $page - 1 ) ) . '">← Previous</a>';
+	}
+	$last = 0;
+	foreach ( $show as $n ) {
+		if ( $n - $last > 1 ) {
+			$out .= '<span class="pager__gap" aria-hidden="true">…</span>';
+		}
+		$out .= $n === $page
+			? '<span class="rd-btn rd-btn--dark" aria-current="page">' . (int) $n . '</span>'
+			: '<a class="rd-btn" href="' . esc_url( $link( $n ) ) . '"><span class="screen-reader-text">Page </span>' . (int) $n . '</a>';
+		$last = $n;
+	}
+	if ( $page < $pages ) {
+		$out .= '<a class="rd-btn" rel="next" href="' . esc_url( $link( $page + 1 ) ) . '">Next →</a>';
+	}
+	return $out . '</nav>';
 }
 
 /** The racedar mark: a runner with radar pings. $dark = header on navy. */

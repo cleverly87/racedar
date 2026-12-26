@@ -56,6 +56,7 @@ Extra columns (like `source`, `checked`) are ignored.
 | `type` | Road, Track, Cross country, Trail, Mountain or Relay |
 | `licensed` | yes / no |
 | `entry_url`, `organiser_url`, `fee`, `course_record` | Optional |
+| `results_url` | Optional. Where the full results are published; racedar links to them rather than storing them. Left alone if the column is missing |
 | `source` | Source name or slug (import sources first) |
 | `top5` | See below |
 | `field` | See below |

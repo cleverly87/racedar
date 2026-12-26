@@ -68,7 +68,8 @@ function racedar_honeypot() {
 }
 
 function racedar_correction_form() {
-	$athletes = get_posts( array( 'post_type' => 'athlete', 'post_status' => 'publish', 'numberposts' => 1000, 'orderby' => 'title', 'order' => 'ASC' ) );
+	$selected = absint( $_GET['athlete'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification -- only preselects
+	$selected = $selected && 'athlete' === get_post_type( $selected ) && 'publish' === get_post_status( $selected ) ? $selected : 0;
 	ob_start();
 	?>
 	<form id="rd-form-correction" class="rd-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -77,12 +78,9 @@ function racedar_correction_form() {
 		<?php wp_nonce_field( 'racedar_correction', '_rdnonce' ); ?>
 		<?php echo racedar_honeypot(); // phpcs:ignore ?>
 		<p><label for="rd-profile">Which profile?</label>
-		<select id="rd-profile" name="athlete_id" required>
-			<option value="">Choose a profile</option>
-			<?php foreach ( $athletes as $a ) : ?>
-				<option value="<?php echo (int) $a->ID; ?>"><?php echo esc_html( $a->post_title ); ?></option>
-			<?php endforeach; ?>
-		</select></p>
+		<input type="search" id="rd-profile" name="athlete_name" class="rd-search" required maxlength="200" autocomplete="off" placeholder="Start typing the athlete's name" value="<?php echo esc_attr( $selected ? get_the_title( $selected ) : '' ); ?>">
+		<input type="hidden" name="athlete_id" id="rd-profile-id" value="<?php echo $selected ? (int) $selected : ''; ?>">
+		<small>Choose the profile from the list as you type, or type the name exactly as it appears on the profile.</small></p>
 		<fieldset><legend>What would you like us to do?</legend>
 			<label><input type="radio" name="request" value="correct" checked> Correct it</label>
 			<label><input type="radio" name="request" value="remove"> Remove it</label>
@@ -106,7 +104,11 @@ function racedar_handle_correction() {
 	if ( 'ok' !== $guard ) {
 		racedar_back( $guard, 'correction' );
 	}
-	$id      = absint( $_POST['athlete_id'] ?? 0 );
+	$id = absint( $_POST['athlete_id'] ?? 0 );
+	if ( ! $id ) {
+		// Sent without choosing from the list (or without JavaScript): match the name exactly.
+		$id = racedar_athlete_by_name( mb_substr( sanitize_text_field( wp_unslash( $_POST['athlete_name'] ?? '' ) ), 0, 200 ) );
+	}
 	$request = 'remove' === ( $_POST['request'] ?? '' ) ? 'remove' : 'correct';
 	if ( 'athlete' !== get_post_type( $id ) ) {
 		racedar_back( 'error', 'correction' );

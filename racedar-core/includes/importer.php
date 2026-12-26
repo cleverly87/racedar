@@ -240,7 +240,7 @@ function racedar_prepare_races( $row ) {
 			'field'         => str_replace( ';;', "\n", $row['field'] ?? '' ),
 			'source_id'     => $source_id ?: '',
 			'source_ref'    => $row['source_ref'] ?? '',
-		) + array_map( fn( $v ) => str_replace( ';;', "\n", $v ), racedar_present_columns( $row, array( 'pro', 'pro_series', 'country', 'pro_contacts', 'elite_route', 'elite_url', 'elite_notes', 'affiliate_url' ) ) ),
+		) + array_map( fn( $v ) => str_replace( ';;', "\n", $v ), racedar_present_columns( $row, array( 'pro', 'pro_series', 'country', 'pro_contacts', 'elite_route', 'elite_url', 'elite_notes', 'affiliate_url', 'results_url' ) ) ),
 		'terms'        => array(
 			'race_type' => array_filter( array( $row['type'] ?? '' ) ),
 			'region'    => array_filter( array( $region ? "$nation > $region" : $nation ) ),

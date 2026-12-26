@@ -1,7 +1,7 @@
 /*
 Theme Name: racedar
 Description: Theme for racedar: every UK race in one place. Needs the racedar core plugin.
-Version: 0.1.0
+Version: 0.2.0
 Requires at least: 6.4
 Requires PHP: 8.0
 Author: racedar
@@ -230,7 +230,7 @@ button, input, select, textarea { font: inherit; }
 /* Forms */
 .rd-form { display: flex; flex-direction: column; gap: 4px; max-width: 640px; }
 .rd-form label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 6px; }
-.rd-form input[type=text], .rd-form input:not([type]), .rd-form input[type=email], .rd-form input[type=url], .rd-form input[type=date], .rd-form select, .rd-form textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--input); border-radius: 10px; background: #fff; }
+.rd-form input[type=text], .rd-form input[type=search], .rd-form input:not([type]), .rd-form input[type=email], .rd-form input[type=url], .rd-form input[type=date], .rd-form select, .rd-form textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--input); border-radius: 10px; background: #fff; }
 .rd-form fieldset { border: 0; padding: 0; margin: 0 0 12px; }
 .rd-form fieldset label { display: inline-flex; gap: 8px; align-items: center; margin-right: 16px; min-height: 44px; font-weight: 400; }
 .rd-form small { color: var(--ink-3); }
@@ -281,3 +281,39 @@ button, input, select, textarea { font: inherit; }
 .rd-picker__near select { width: auto; min-height: 36px; display: inline-block; margin: 0 4px; }
 .rd-picker__miles { font-weight: 600; color: var(--orange-text); }
 .rd-newrace { border-left: 3px solid var(--orange); padding-left: 16px; margin: 4px 0 12px; }
+
+/* Filter forms: radio pills, tick box, actions (race finder, legends) */
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.field--wide { flex: 1 1 380px; }
+.field legend.label { padding: 0; margin-bottom: 6px; }
+.rd-pill:has(input) { display: inline-flex; align-items: center; position: relative; }
+.rd-pill input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.rd-pill:has(input:checked) { background: var(--navy); border-color: var(--navy); color: #fff; }
+.rd-pill:has(input:focus-visible) { outline: 3px solid var(--orange); outline-offset: 2px; }
+.filters__check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.filters__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.field .link-btn { min-height: 0; padding: 2px 0; align-self: flex-start; font-size: 13px; }
+@media (max-width: 520px) { .field, .field--wide { flex: 1 1 100%; } .field select, .field input { min-width: 0; width: 100%; } }
+
+/* Page links */
+.pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 8px; }
+.pager .rd-btn { min-width: 44px; padding: 0 12px; }
+.pager__gap { color: var(--ink-3); padding: 0 4px; }
+
+/* Search boxes (list of matches under the box) */
+.rd-search { width: 100%; }
+.rd-lookup__list { position: absolute; z-index: 30; left: 0; right: 0; margin: 4px 0 0; padding: 4px; list-style: none; background: #fff; border: 1px solid var(--input); border-radius: 10px; max-height: 280px; overflow-y: auto; box-shadow: 0 8px 24px rgba(20,33,61,0.12); }
+.rd-lookup__list li { padding: 10px 12px; border-radius: 8px; cursor: pointer; min-height: 44px; box-sizing: border-box; }
+.rd-lookup__list li small { display: block; color: var(--ink-3); font-size: 13px; }
+.rd-lookup__list li[aria-selected="true"], .rd-lookup__list li:hover { background: var(--orange-soft); }
+.rd-lookup__none { color: var(--ink-3); cursor: default !important; }
+.rd-form p:has(> .rd-search) { position: relative; }
+
+/* Invitation form: chosen athletes */
+.rd-check { display: inline-flex !important; gap: 8px; align-items: center; font-weight: 400 !important; min-height: 44px; }
+.rd-picker__chosen { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rd-picker__chosen:empty { display: none; }
+.rd-picker__chosen li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 14px; font-weight: 600; }
+.rd-picker__chosen button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
+.rd-picker__chosen button:hover { background: var(--navy-2); }
+.rd-picker__list > .muted { margin: 10px 0; }

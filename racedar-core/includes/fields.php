@@ -43,6 +43,7 @@ function racedar_fields( $post_type ) {
 			'affiliate_url' => array( 'label' => 'Affiliate entry link', 'type' => 'url', 'private' => true, 'help' => 'Optional. If an entry platform gives you an affiliate link for this race, put it here and the Enter button uses it.' ),
 			'no_utm'        => array( 'label' => "Don't add tracking tags", 'type' => 'checkbox', 'private' => true, 'help' => 'Tick if the entry site breaks when racedar adds utm_source=racedar to the link.' ),
 			'top5'          => array( 'label' => 'Top 5 by year', 'type' => 'textarea', 'rows' => 10, 'help' => 'One finisher per line: <code>2026 | W | 1 | Name | Club | 33:10</code> (W or M).' ),
+			'results_url'   => array( 'label' => 'Full results link', 'type' => 'url', 'help' => "Where the full results are published (organiser, timing company or governing body). racedar doesn't store full results: it links to them." ),
 			'field'         => array( 'label' => 'Field benchmarks', 'type' => 'textarea', 'rows' => 3, 'help' => 'One year per line: <code>2026 | finishers | winner | 10% | 25% | 50% | 75% | 90%</code> e.g. <code>2026 | 2800 | 28:21 | 36:30 | 41:00 | 47:30 | 55:00 | 62:00</code>' ),
 			'source_id'     => array( 'label' => 'Source', 'type' => 'post', 'post_type' => 'rd_source', 'private' => true ),
 			'source_ref'    => array( 'label' => 'Source reference', 'type' => 'text', 'private' => true, 'help' => 'The listing ID or URL at the source, used to spot duplicates.' ),
@@ -142,12 +143,17 @@ function racedar_render_fields( $post ) {
 				printf( '<input type="checkbox" id="%s" name="%s" value="1"%s>', esc_attr( $name ), esc_attr( $name ), checked( (bool) $value, true, false ) );
 				break;
 			case 'post':
-				$posts = get_posts( array( 'post_type' => $f['post_type'], 'numberposts' => 1000, 'orderby' => 'title', 'order' => 'ASC', 'post_status' => array( 'publish', 'draft', 'private' ) ) );
-				printf( '<select id="%s" name="%s"><option value="">—</option>', esc_attr( $name ), esc_attr( $name ) );
-				foreach ( $posts as $p ) {
-					printf( '<option value="%d"%s>%s</option>', $p->ID, selected( (int) $value, $p->ID, false ), esc_html( $p->post_title ) );
-				}
-				echo '</select>';
+				// Search box rather than a drop-down: there can be thousands of clubs.
+				// The chosen ID goes in the hidden field; the text box is only for searching.
+				$current = $value ? get_post( (int) $value ) : null;
+				printf(
+					'<div class="rd-lookup" data-lookup="%1$s" data-hidden="%2$s"><input type="search" class="regular-text" id="%2$s" value="%3$s" placeholder="Start typing to search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><input type="hidden" name="%2$s" value="%4$s"></div>',
+					esc_attr( $f['post_type'] ),
+					esc_attr( $name ),
+					esc_attr( $current ? $current->post_title : '' ),
+					$current ? (int) $current->ID : ''
+				);
+				$f['help'] = trim( ( $f['help'] ?? '' ) . ' Type part of the name and choose from the list. Clear the box to remove it.' );
 				break;
 			default:
 				$type = in_array( $f['type'], array( 'url', 'date', 'number' ), true ) ? $f['type'] : 'text';
@@ -277,4 +283,6 @@ function racedar_update_race_flags( $post_id ) {
 		}
 	}
 	update_post_meta( $post_id, 'rd_sort_date', $date ?: '9999-12-31' );
+
+	racedar_index_race( $post_id ); // keep the race finder's index in step
 }

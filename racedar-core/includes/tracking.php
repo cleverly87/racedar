@@ -10,6 +10,8 @@
  * The visitor is sent straight on, with utm_source=racedar added so the organiser can see us in
  * their own analytics. racedar counts the click against the race by month and link type.
  *
+ * Counts live in the racedar_clicks table (see db.php): one row per race, month and link type.
+ *
  * Privacy: no cookies, no IP addresses stored. Repeat clicks from the same visitor within
  * 30 minutes are counted once, using a hashed key that expires after 30 minutes.
  * Bots and logged-in editors aren't counted.
@@ -123,27 +125,35 @@ function racedar_count_click( $race_id, $to ) {
 	}
 	set_transient( $seen, 1, 30 * MINUTE_IN_SECONDS );
 
-	$clicks = racedar_clicks( $race_id );
-	$month  = wp_date( 'Y-m' );
-	$clicks[ $month ][ $to ] = ( $clicks[ $month ][ $to ] ?? 0 ) + 1;
-	ksort( $clicks );
-	$clicks = array_slice( $clicks, -36, null, true ); // keep three years
-	update_post_meta( $race_id, 'rd_clicks', wp_json_encode( $clicks ) );
+	// One atomic statement: the database adds 1 itself, so clicks at the same moment are all counted.
+	global $wpdb;
+	$table = racedar_clicks_table();
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is ours
+	$wpdb->query( $wpdb->prepare( "INSERT INTO {$table} (race_id, ym, link, clicks) VALUES (%d, %s, %s, 1) ON DUPLICATE KEY UPDATE clicks = clicks + 1", $race_id, wp_date( 'Y-m' ), $to ) );
 }
 
-/** Monthly clicks: [ '2026-12' => [ 'entry' => 12, 'site' => 3 ], … ] */
+/** Monthly clicks for one race: [ '2026-12' => [ 'entry' => 12, 'site' => 3 ], … ] */
 function racedar_clicks( $race_id ) {
-	$c = json_decode( (string) get_post_meta( $race_id, 'rd_clicks', true ), true );
-	return is_array( $c ) ? $c : array();
+	global $wpdb;
+	$table = racedar_clicks_table();
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is ours
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ym, link, clicks FROM {$table} WHERE race_id = %d ORDER BY ym", $race_id ) );
+	$out  = array();
+	foreach ( $rows as $row ) {
+		$out[ $row->ym ][ $row->link ] = (int) $row->clicks;
+	}
+	return $out;
 }
 
 function racedar_clicks_total( $race_id, array $months ) {
-	$c = racedar_clicks( $race_id );
-	$n = 0;
-	foreach ( $months as $m ) {
-		$n += array_sum( $c[ $m ] ?? array() );
+	global $wpdb;
+	if ( ! $months ) {
+		return 0;
 	}
-	return $n;
+	$table = racedar_clicks_table();
+	$in    = implode( ',', array_fill( 0, count( $months ), '%s' ) );
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is ours, placeholders built above
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT SUM(clicks) FROM {$table} WHERE race_id = %d AND ym IN ({$in})", array_merge( array( (int) $race_id ), $months ) ) );
 }
 
 function racedar_recent_months( $count = 6 ) {
@@ -171,12 +181,27 @@ add_action( 'admin_menu', function () {
 	add_submenu_page( 'edit.php?post_type=race', 'Referrals', 'Referrals', 'edit_others_races', 'racedar-referrals', 'racedar_referrals_page' );
 } );
 
+/** Races with clicks in these months, busiest first. Only races that had clicks are read. */
 function racedar_referrals_rows( $months ) {
-	$races = get_posts( array( 'post_type' => 'race', 'post_status' => 'publish', 'numberposts' => -1, 'meta_key' => 'rd_clicks' ) );
-	$rows  = array();
-	foreach ( $races as $r ) {
-		$c   = racedar_clicks( $r->ID );
-		$row = array( 'race' => $r, 'months' => array(), 'entry' => 0, 'site' => 0, 'elite' => 0 );
+	global $wpdb;
+	$table = racedar_clicks_table();
+	$in    = implode( ',', array_fill( 0, count( $months ), '%s' ) );
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is ours, placeholders built above
+	$clicks = $wpdb->get_results( $wpdb->prepare( "SELECT race_id, ym, link, clicks FROM {$table} WHERE ym IN ({$in})", $months ) );
+	$by_race = array();
+	foreach ( $clicks as $c ) {
+		$by_race[ (int) $c->race_id ][ $c->ym ][ $c->link ] = (int) $c->clicks;
+	}
+	if ( $by_race ) {
+		_prime_post_caches( array_keys( $by_race ), false, true );
+	}
+	$rows = array();
+	foreach ( $by_race as $race_id => $c ) {
+		$race = get_post( $race_id );
+		if ( ! $race || 'race' !== $race->post_type ) {
+			continue; // deleted since
+		}
+		$row = array( 'race' => $race, 'months' => array(), 'entry' => 0, 'site' => 0, 'elite' => 0 );
 		foreach ( $months as $m ) {
 			$row['months'][ $m ] = array_sum( $c[ $m ] ?? array() );
 			foreach ( array( 'entry', 'site', 'elite' ) as $t ) {

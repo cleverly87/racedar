@@ -2,7 +2,7 @@
 /**
  * Plugin Name: racedar core
  * Description: Races, clubs, athletes and fixture sources for racedar, with the nightly source checker, data API, forms and importers.
- * Version: 0.4.0
+ * Version: 0.5.0
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: racedar
@@ -11,11 +11,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RACEDAR_VERSION', '0.4.0' );
+define( 'RACEDAR_VERSION', '0.5.0' );
 define( 'RACEDAR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RACEDAR_URL', plugin_dir_url( __FILE__ ) );
 
 require_once RACEDAR_DIR . 'includes/helpers.php';
+require_once RACEDAR_DIR . 'includes/db.php';
+require_once RACEDAR_DIR . 'includes/search.php';
+require_once RACEDAR_DIR . 'includes/assets.php';
 require_once RACEDAR_DIR . 'includes/security.php';
 require_once RACEDAR_DIR . 'includes/post-types.php';
 require_once RACEDAR_DIR . 'includes/fields.php';
@@ -42,6 +45,7 @@ register_activation_hook( __FILE__, function () {
 	racedar_add_roles();
 	racedar_create_pages();
 	racedar_go_rewrite();
+	racedar_maybe_upgrade( true ); // create racedar's tables and fill the race index
 	if ( ! wp_next_scheduled( 'racedar_check_sources' ) ) {
 		wp_schedule_event( strtotime( 'tomorrow 02:15' ), 'daily', 'racedar_check_sources' );
 	}

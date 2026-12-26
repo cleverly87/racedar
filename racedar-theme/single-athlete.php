@@ -15,7 +15,7 @@ while ( have_posts() ) :
 		<p class="muted" style="margin-top:16px">
 			<?php if ( $checked ) : ?>Figures checked <?php echo esc_html( wp_date( 'j M Y', strtotime( $checked ) ) ); ?>.<?php endif; ?>
 			<?php if ( $po10 ) : ?> <a href="<?php echo esc_url( $po10 ); ?>" target="_blank" rel="noopener">Source profile</a>.<?php endif; ?>
-			<?php $corr = get_page_by_path( 'corrections' ); if ( $corr ) : ?> <a href="<?php echo esc_url( get_permalink( $corr ) ); ?>">Request a correction or removal</a>.<?php endif; ?>
+			<?php $corr = get_page_by_path( 'corrections' ); if ( $corr ) : ?> <a href="<?php echo esc_url( add_query_arg( 'athlete', get_the_ID(), get_permalink( $corr ) ) ); ?>">Request a correction or removal</a>.<?php endif; ?>
 		</p>
 	</div>
 	<?php

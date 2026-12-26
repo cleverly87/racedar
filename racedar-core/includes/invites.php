@@ -4,7 +4,7 @@
  *
  *   [racedar_invite_form]  On the "For organisers" page.
  *
- * The organiser chooses their race from a list of upcoming races, or adds it there and then (saved as
+ * The organiser searches for their race among upcoming races, or adds it there and then (saved as
  * pending for review). Athletes are suggested nearest first by their club's location (we don't know
  * where athletes live), within a distance the organiser can widen. They pick up to RACEDAR_INVITE_MAX
  * athletes (searchable), can name others
@@ -24,15 +24,9 @@ add_shortcode( 'racedar_invite_form', 'racedar_invite_form' );
 add_action( 'admin_post_nopriv_racedar_invite', 'racedar_handle_invite' );
 add_action( 'admin_post_racedar_invite', 'racedar_handle_invite' );
 
-/** Athletes listed on racedar (published profiles, which already need consent). */
-function racedar_invitable_athletes() {
-	return get_posts( array(
-		'post_type'   => 'athlete',
-		'post_status' => 'publish',
-		'numberposts' => 2000,
-		'orderby'     => 'title',
-		'order'       => 'ASC',
-	) );
+/** A published athlete (published profiles already need consent), or false. */
+function racedar_is_invitable( $id ) {
+	return 'athlete' === get_post_type( $id ) && 'publish' === get_post_status( $id );
 }
 
 /** The package an organiser can offer. key => [ label, detail field label (or '' for none), placeholder ]. */
@@ -46,34 +40,6 @@ function racedar_invite_offers() {
 		'bonus'   => array( 'Time or course record bonus', 'Bonus', 'e.g. £200 for a course record' ),
 		'pacing'  => array( 'Paid pacing role', 'Pacing details', 'e.g. pace the 32-minute group, £100' ),
 	);
-}
-
-/** Upcoming published races for the "Which race?" list (pro races included). */
-function racedar_invite_races() {
-	return get_posts( array(
-		'post_type'   => 'race',
-		'post_status' => 'publish',
-		'numberposts' => 1000,
-		'meta_query'  => array( array( 'key' => 'rd_sort_date', 'value' => wp_date( 'Y-m-d' ), 'compare' => '>=' ) ),
-		'meta_key'    => 'rd_sort_date',
-		'orderby'     => 'meta_value',
-		'order'       => 'ASC',
-	) );
-}
-
-/** Towns with a map position, taken from clubs. [ 'Swansea' => [51.62, -3.94], … ] */
-function racedar_invite_towns() {
-	$towns = array();
-	foreach ( get_posts( array( 'post_type' => 'club', 'post_status' => 'publish', 'numberposts' => 2000 ) ) as $c ) {
-		$town = get_post_meta( $c->ID, 'rd_town', true );
-		$lat  = get_post_meta( $c->ID, 'rd_lat', true );
-		$lng  = get_post_meta( $c->ID, 'rd_lng', true );
-		if ( $town && is_numeric( $lat ) && is_numeric( $lng ) && ! isset( $towns[ $town ] ) ) {
-			$towns[ $town ] = array( (float) $lat, (float) $lng );
-		}
-	}
-	ksort( $towns );
-	return $towns;
 }
 
 function racedar_terms_url() {
@@ -95,8 +61,12 @@ function racedar_invite_race_label( $race ) {
 }
 
 function racedar_invite_form() {
-	$athletes = racedar_invitable_athletes();
-	$selected = absint( $_GET['athlete'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification -- only preselects a box
+	// phpcs:disable WordPress.Security.NonceVerification -- only preselect a race or athlete
+	$selected = absint( $_GET['athlete'] ?? 0 );
+	$selected = $selected && racedar_is_invitable( $selected ) ? $selected : 0;
+	$race     = absint( $_GET['race'] ?? 0 );
+	$race     = $race && 'race' === get_post_type( $race ) && 'publish' === get_post_status( $race ) ? get_post( $race ) : null;
+	// phpcs:enable
 	ob_start();
 	?>
 	<form id="rd-form-invite" class="rd-form rd-invite" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -106,17 +76,15 @@ function racedar_invite_form() {
 		<?php echo racedar_honeypot(); // phpcs:ignore ?>
 
 		<h3>Your race</h3>
-		<p><label for="rd-iv-race">Which race are you inviting athletes to?</label>
-		<select id="rd-iv-race" name="race_id" required>
-			<option value="">Choose your race</option>
-			<?php foreach ( racedar_invite_races() as $r ) :
-				$lat = get_post_meta( $r->ID, 'rd_lat', true );
-				$lng = get_post_meta( $r->ID, 'rd_lng', true );
-				?>
-				<option value="<?php echo (int) $r->ID; ?>"<?php if ( is_numeric( $lat ) && is_numeric( $lng ) ) : ?> data-lat="<?php echo esc_attr( $lat ); ?>" data-lng="<?php echo esc_attr( $lng ); ?>"<?php endif; ?>><?php echo esc_html( racedar_invite_race_label( $r ) ); ?></option>
-			<?php endforeach; ?>
-			<option value="new">My race isn't listed: add it free</option>
-		</select></p>
+		<?php
+		$race_lat = $race ? get_post_meta( $race->ID, 'rd_lat', true ) : '';
+		$race_lng = $race ? get_post_meta( $race->ID, 'rd_lng', true ) : '';
+		?>
+		<p><label for="rd-iv-race-q">Which race are you inviting athletes to?</label>
+		<input type="search" id="rd-iv-race-q" class="rd-search" placeholder="Start typing the race name" autocomplete="off" value="<?php echo esc_attr( $race ? racedar_invite_race_label( $race ) : '' ); ?>">
+		<input type="hidden" name="race_id" id="rd-iv-race" value="<?php echo $race ? (int) $race->ID : ''; ?>"<?php if ( is_numeric( $race_lat ) && is_numeric( $race_lng ) ) : ?> data-lat="<?php echo esc_attr( $race_lat ); ?>" data-lng="<?php echo esc_attr( $race_lng ); ?>"<?php endif; ?>>
+		<small>Choose your race from the list as you type.</small></p>
+		<p><label class="rd-check"><input type="checkbox" id="rd-iv-new" name="race_new" value="1"> My race isn't listed: add it free</label></p>
 
 		<div class="rd-newrace" id="rd-newrace" hidden>
 			<p class="muted">We'll add your race to the calendar for free once we've checked it.</p>
@@ -124,13 +92,8 @@ function racedar_invite_form() {
 			<p><label for="rd-nr-date">Date</label><input id="rd-nr-date" type="date" name="new_date"></p>
 			<p><label for="rd-nr-place">Venue and town</label><input id="rd-nr-place" name="new_place" maxlength="200" placeholder="e.g. Swansea seafront"></p>
 			<p><label for="rd-nr-town">Nearest town (for suggesting local athletes)</label>
-			<select id="rd-nr-town" name="new_town">
-				<option value="">Choose the nearest town</option>
-				<?php foreach ( racedar_invite_towns() as $town => $ll ) : ?>
-					<option value="<?php echo esc_attr( $town ); ?>" data-lat="<?php echo esc_attr( $ll[0] ); ?>" data-lng="<?php echo esc_attr( $ll[1] ); ?>"><?php echo esc_html( $town ); ?></option>
-				<?php endforeach; ?>
-				<option value="other">Somewhere else</option>
-			</select></p>
+			<input type="search" id="rd-nr-town" name="new_town" class="rd-search" maxlength="100" placeholder="Start typing the town" autocomplete="off">
+			<small>Choose from the list if your town is there. If it isn't, just type it.</small></p>
 			<p><label for="rd-nr-dist">Distances</label><input id="rd-nr-dist" name="new_distance" maxlength="200" placeholder="e.g. 10km and 2km fun run"></p>
 			<p><label for="rd-nr-type">Race type</label><select id="rd-nr-type" name="new_type">
 				<?php foreach ( get_terms( array( 'taxonomy' => 'race_type', 'hide_empty' => false ) ) as $t ) : ?><option><?php echo esc_html( $t->name ); ?></option><?php endforeach; ?>
@@ -150,23 +113,13 @@ function racedar_invite_form() {
 					<option value="0">any distance</option>
 				</select>
 				of your race, nearest first. We go by club, as we don't know where athletes live.</p>
+			<p class="rd-picker__count" role="status"><span><?php echo $selected ? 1 : 0; ?></span> of <?php echo (int) RACEDAR_INVITE_MAX; ?> chosen</p>
+			<ul class="rd-picker__chosen"><?php if ( $selected ) : ?><li data-id="<?php echo (int) $selected; ?>"><?php echo esc_html( get_the_title( $selected ) ); ?> <button type="button" aria-label="<?php echo esc_attr( 'Remove ' . get_the_title( $selected ) ); ?>">×</button><input type="hidden" name="athletes[]" value="<?php echo (int) $selected; ?>"></li><?php endif; ?></ul>
 			<p><label for="rd-iv-search" class="screen-reader-text">Search athletes</label>
 			<input id="rd-iv-search" type="search" placeholder="Search by name, club or event" autocomplete="off"></p>
-			<p class="rd-picker__count" role="status"><span>0</span> of <?php echo (int) RACEDAR_INVITE_MAX; ?> chosen</p>
-			<div class="rd-picker__list">
-				<?php foreach ( $athletes as $a ) :
-					$club_id = (int) get_post_meta( $a->ID, 'rd_club_id', true );
-					$club    = $club_id ? get_the_title( $club_id ) : '';
-					$clat    = $club_id ? get_post_meta( $club_id, 'rd_lat', true ) : '';
-					$clng    = $club_id ? get_post_meta( $club_id, 'rd_lng', true ) : '';
-					$events  = get_post_meta( $a->ID, 'rd_events', true );
-					?>
-					<label data-search="<?php echo esc_attr( strtolower( $a->post_title . ' ' . $club . ' ' . $events ) ); ?>"<?php if ( is_numeric( $clat ) && is_numeric( $clng ) ) : ?> data-lat="<?php echo esc_attr( $clat ); ?>" data-lng="<?php echo esc_attr( $clng ); ?>"<?php endif; ?>>
-						<input type="checkbox" name="athletes[]" value="<?php echo (int) $a->ID; ?>"<?php checked( $selected, $a->ID ); ?>>
-						<span><?php echo esc_html( $a->post_title ); ?> <small><?php echo esc_html( implode( ' · ', array_filter( array( $club, $events ) ) ) ); ?><b class="rd-picker__miles"></b></small></span>
-					</label>
-				<?php endforeach; ?>
-			</div>
+			<div class="rd-picker__list" aria-live="polite"><p class="muted">Choose your race to see athletes nearby, or search by name.</p></div>
+			<p class="rd-picker__more" hidden><button type="button" class="link-btn">Show more athletes</button></p>
+			<noscript><p class="muted">Picking athletes needs JavaScript. You can still name them in the box below.</p></noscript>
 			<label><input type="checkbox" name="any" value="1"<?php checked( ! $selected ); ?>> Also suggest other suitable athletes</label>
 		</fieldset>
 		<p><label for="rd-iv-other">Athletes not on racedar (optional)</label><input id="rd-iv-other" name="other_athletes" maxlength="500" placeholder="Names, separated by commas"></p>
@@ -215,8 +168,7 @@ function racedar_handle_invite() {
 	}
 
 	// The race: one already on racedar, or a new one added as a draft for review.
-	$race_id  = sanitize_key( wp_unslash( $_POST['race_id'] ?? '' ) );
-	$new_race = 'new' === $race_id;
+	$new_race = ! empty( $_POST['race_new'] );
 	if ( $new_race ) {
 		$race = $text( 'new_name', 200 );
 		if ( ! $race ) {
@@ -227,7 +179,7 @@ function racedar_handle_invite() {
 			racedar_back( 'error', 'invite' );
 		}
 	} else {
-		$race_id = absint( $race_id );
+		$race_id = absint( $_POST['race_id'] ?? 0 );
 		if ( 'race' !== get_post_type( $race_id ) || 'publish' !== get_post_status( $race_id ) ) {
 			racedar_back( 'error', 'invite' );
 		}
@@ -235,12 +187,11 @@ function racedar_handle_invite() {
 	}
 
 	// Athletes: only real, published profiles, and no more than the limit.
-	$allowed = wp_list_pluck( racedar_invitable_athletes(), 'post_title', 'ID' );
-	$picked  = array();
+	$picked = array();
 	foreach ( (array) ( $_POST['athletes'] ?? array() ) as $id ) {
 		$id = absint( $id );
-		if ( isset( $allowed[ $id ] ) && count( $picked ) < RACEDAR_INVITE_MAX ) {
-			$picked[ $id ] = $allowed[ $id ];
+		if ( racedar_is_invitable( $id ) && count( $picked ) < RACEDAR_INVITE_MAX ) {
+			$picked[ $id ] = get_the_title( $id );
 		}
 	}
 	$any   = ! empty( $_POST['any'] );
@@ -301,12 +252,11 @@ function racedar_invite_add_race( $title, $text ) {
 	if ( ! $id || is_wp_error( $id ) ) {
 		return 0;
 	}
-	$towns = racedar_invite_towns();
-	$town  = $text( 'new_town', 100 );
-	$ll    = $towns[ $town ] ?? null; // only towns from our own list
+	$town = $text( 'new_town', 100 );
+	$ll   = $town ? racedar_town_position( $town ) : null; // only towns from our own club list get a position
 	racedar_save_fields( $id, 'race', array(
 		'date'      => $text( 'new_date', 20 ),
-		'place'     => $text( 'new_place', 200 ) ?: ( $ll ? $town : '' ),
+		'place'     => $text( 'new_place', 200 ) ?: $town,
 		'distance'  => $text( 'new_distance', 200 ),
 		'entry_url' => wp_unslash( $_POST['new_entry_url'] ?? '' ),
 		'lat'       => $ll ? $ll[0] : '',

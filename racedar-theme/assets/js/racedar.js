@@ -1,4 +1,4 @@
-/* racedar front-end: menu, race finder + map, race page tools, legends filter, races near you. */
+/* racedar front-end: menu, race finder + map, race page tools, filter forms, races near you, form search boxes. */
 (function () {
 	'use strict';
 
@@ -29,33 +29,62 @@
 		});
 	}
 
-	/* ---------- Find a race: filters, list and map ---------- */
+
+	/* ---------- Find a race: filters, list and map ----------
+	 * The server does the searching and paging (the filters are a GET form). This script submits the
+	 * form as soon as a filter changes, adds "Use my location", and draws every matching race on the map.
+	 */
 	var finder = document.getElementById('rd-finder');
 	if (finder) {
+		var form = document.getElementById('rd-filters');
 		var rows = $$('.race-row', finder);
-		var regionSel = document.getElementById('rd-region');
-		var monthSel = document.getElementById('rd-month');
-		var typeBtns = $$('[data-type]', $('.filters'));
-		var state = { region: '', month: '', type: '' };
 		var map = null, markers = {};
-
 		var racesJson = document.getElementById('rd-races-data');
 		var races = racesJson ? JSON.parse(racesJson.textContent) : [];
 
+		// Submit on change. Dates wait until a whole date is entered (change fires then).
+		form.addEventListener('change', function (e) {
+			if (e.target.name === 'near' && !e.target.value && form.sort.value === 'distance') { form.sort.value = ''; }
+			if (e.target.name === 'sort' && e.target.value === 'distance' && !form.near.value) { return; } // wait for a place
+			form.submit();
+		});
+		// Leave empty filters out of the address, so links stay short and tidy.
+		form.addEventListener('formdata', function (e) {
+			var drop = [];
+			e.formData.forEach(function (v, k) { if (v === '') { drop.push(k); } });
+			drop.forEach(function (k) { e.formData.delete(k); });
+		});
+
+		var locate = document.getElementById('rd-locate');
+		if (locate && navigator.geolocation) {
+			locate.hidden = false;
+			locate.addEventListener('click', function () {
+				locate.textContent = 'Finding you…';
+				navigator.geolocation.getCurrentPosition(function (pos) {
+					// Rounded to about 1km before it leaves the browser.
+					var v = pos.coords.latitude.toFixed(2) + ',' + pos.coords.longitude.toFixed(2);
+					var o = el('option', null, 'Your location'); o.value = v;
+					form.near.insertBefore(o, form.near.options[1] || null);
+					form.near.value = v;
+					form.submit();
+				}, function () { locate.textContent = 'Location not available'; }, { maximumAge: 600000, timeout: 10000 });
+			});
+		}
+
 		if (window.L && document.getElementById('rd-map')) {
-			map = L.map('rd-map', { scrollWheelZoom: false }).setView([51.75, -3.6], 8);
+			// Canvas drawing keeps the map quick with thousands of pins.
+			map = L.map('rd-map', { scrollWheelZoom: false, preferCanvas: true }).setView([51.75, -3.6], 8);
 			L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 				maxZoom: 18,
 				attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 			}).addTo(map);
 			var bounds = [];
 			races.forEach(function (r) {
-				if (r.lat === null || r.lng === null) { return; }
-				var m = L.circleMarker([r.lat, r.lng], { radius: 8, weight: 3, color: '#fff', fillColor: TYPE_COLOURS[r.type] || '#14213D', fillOpacity: 1 });
+				var m = L.circleMarker([r.lat, r.lng], { radius: 7, weight: 2, color: '#fff', fillColor: TYPE_COLOURS[r.type] || '#14213D', fillOpacity: 1 });
 				var pop = el('div');
 				var a = el('a', null, r.title); a.href = r.url; a.style.fontWeight = '700';
 				pop.appendChild(a);
-				pop.appendChild(el('div', null, [r.place, r.distance].filter(Boolean).join(' · ')));
+				if (r.place) { pop.appendChild(el('div', null, r.place)); }
 				m.bindPopup(pop);
 				m.on('click', function () { select(r.id, false); });
 				m.addTo(map);
@@ -69,41 +98,15 @@
 			rows.forEach(function (row) { row.classList.toggle('is-selected', row.dataset.id === String(id)); });
 			var m = markers[id];
 			if (m && map) {
-				Object.keys(markers).forEach(function (k) { markers[k].setRadius(k === String(id) ? 12 : 8); });
+				Object.keys(markers).forEach(function (k) { markers[k].setRadius(k === String(id) ? 11 : 7); });
 				if (fly) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 11)); m.openPopup(); }
 			}
 		}
 
-		function apply() {
-			var shown = 0;
-			rows.forEach(function (row) {
-				var ok = (!state.region || row.dataset.region === state.region || row.dataset.nation === state.region) &&
-					(!state.month || row.dataset.month === state.month) &&
-					(!state.type || row.dataset.type === state.type);
-				row.hidden = !ok;
-				if (ok) { shown++; }
-				var m = markers[row.dataset.id];
-				if (m && map) { if (ok) { m.addTo(map); } else { m.remove(); } }
-			});
-			document.getElementById('rd-count-n').textContent = shown;
-			document.getElementById('rd-none').hidden = shown !== 0;
-		}
-
-		regionSel.addEventListener('change', function () { state.region = regionSel.value; apply(); });
-		monthSel.addEventListener('change', function () { state.month = monthSel.value; apply(); });
-		typeBtns.forEach(function (b) {
-			b.addEventListener('click', function () { state.type = b.dataset.type; press(typeBtns, b); apply(); });
-		});
-		document.getElementById('rd-clear').addEventListener('click', function () {
-			state = { region: '', month: '', type: '' };
-			regionSel.value = ''; monthSel.value = '';
-			press(typeBtns, typeBtns[0]);
-			apply();
-		});
-
 		var viewBtns = $$('.view-toggle button');
 		function setView(v) {
 			finder.classList.toggle('show-map', v === 'map');
+			form.view.value = v === 'map' ? 'map' : ''; // kept when the filters change
 			viewBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.view === v ? 'true' : 'false'); });
 			if (map) { setTimeout(function () { map.invalidateSize(); }, 50); }
 		}
@@ -170,23 +173,13 @@
 		});
 	}
 
-	/* ---------- Local legends: club filter ---------- */
-	var athletes = document.getElementById('rd-athletes');
-	if (athletes) {
-		var clubBtns = $$('button[data-club]');
-		clubBtns.forEach(function (b) {
-			b.addEventListener('click', function () {
-				press(clubBtns, b);
-				var n = 0;
-				$$('.athlete', athletes).forEach(function (card) {
-					var ok = !b.dataset.club || card.dataset.club === b.dataset.club;
-					card.hidden = !ok;
-					if (ok) { n++; }
-				});
-				document.getElementById('rd-athlete-count').textContent = n;
-			});
+
+	/* ---------- Local legends and other GET filter forms: submit as soon as a choice changes ---------- */
+	$$('form[data-autosubmit]').forEach(function (f) {
+		f.addEventListener('change', function (e) {
+			if (e.target.type !== 'search' && e.target.type !== 'text') { f.submit(); }
 		});
-	}
+	});
 
 	/* ---------- Home: races near you and big races ---------- */
 	function raceMini(r) {
@@ -250,71 +243,162 @@
 		if (saved) { load(saved); }
 	}
 
-	/* ---------- Invitation form: race choice, nearby athletes, search and limit ---------- */
-	var picker = document.querySelector('.rd-picker');
-	if (picker) {
-		var max = parseInt(picker.dataset.max, 10) || 10;
-		var list = picker.querySelector('.rd-picker__list');
-		var search = picker.querySelector('input[type=search]');
-		var near = picker.querySelector('.rd-picker__near');
-		var radius = document.getElementById('rd-iv-radius');
-		var raceSel = document.getElementById('rd-iv-race');
-		var townSel = document.getElementById('rd-nr-town');
-		var newRace = document.getElementById('rd-newrace');
-		var rows = Array.prototype.slice.call(list.querySelectorAll('label'));
-		var countEl = picker.querySelector('.rd-picker__count span');
-		var origin = null;
 
-		function miles(a, b, c, d) {
-			var R = 3959, toRad = Math.PI / 180;
-			var dLat = (c - a) * toRad, dLng = (d - b) * toRad;
-			var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a * toRad) * Math.cos(c * toRad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-			return 2 * R * Math.asin(Math.sqrt(h));
-		}
-		function originFrom(sel) {
-			var o = sel && sel.options[sel.selectedIndex];
-			return o && o.dataset.lat ? [parseFloat(o.dataset.lat), parseFloat(o.dataset.lng)] : null;
-		}
-		function render() {
-			var q = search.value.trim().toLowerCase();
-			var limit = origin ? parseInt(radius.value, 10) : 0;
-			near.hidden = !origin;
-			rows.forEach(function (r) {
-				r._d = origin && r.dataset.lat ? miles(origin[0], origin[1], parseFloat(r.dataset.lat), parseFloat(r.dataset.lng)) : null;
-				r.querySelector('.rd-picker__miles').textContent = r._d === null ? (origin ? ' · club location not known' : '') : ' · club about ' + Math.round(r._d) + ' miles away';
-				var box = r.querySelector('input');
-				var match = !q || r.dataset.search.indexOf(q) !== -1;
-				// A search finds anyone, however far; otherwise keep to the distance chosen.
-				var inRange = q || !limit || (r._d !== null && r._d <= limit);
-				r.hidden = !box.checked && !(match && inRange);
-			});
-			if (origin) {
-				rows.slice().sort(function (a, b) {
-					return (a._d === null ? 1e9 : a._d) - (b._d === null ? 1e9 : b._d);
-				}).forEach(function (r) { list.appendChild(r); });
-			}
-			update();
-		}
-		function update() {
-			var n = rows.filter(function (r) { return r.querySelector('input').checked; }).length;
+	/* ---------- Search boxes on the public forms ---------- */
+	var lookup = window.racedarLookup;
+	function api(path, params) {
+		var q = Object.keys(params).filter(function (k) { return params[k] !== '' && params[k] !== null && params[k] !== undefined; })
+			.map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
+		return window.racedarGet(DATA.api + path + (q ? '?' + q : ''));
+	}
+
+	// Corrections: which profile?
+	var profile = document.getElementById('rd-profile');
+	if (profile && lookup && DATA.api) {
+		lookup(profile, {
+			hidden: document.getElementById('rd-profile-id'),
+			source: function (q) { return api('athletes', { q: q, per_page: 10 }); },
+			label: function (a) { return a.name; },
+			sub: function (a) { return a.club; },
+			value: function (a) { return a.id; },
+			empty: 'No profile with that name'
+		});
+		// Typing over a choice means a different profile: forget the old one.
+		profile.addEventListener('input', function () { document.getElementById('rd-profile-id').value = ''; });
+	}
+
+	/* ---------- Invitation form: find the race, then pick athletes nearest first ---------- */
+	var picker = document.querySelector('.rd-picker');
+	if (picker && lookup && DATA.api) {
+		var max = parseInt(picker.dataset.max, 10) || 10;
+		var raceBox = document.getElementById('rd-iv-race-q');
+		var raceId = document.getElementById('rd-iv-race');
+		var isNew = document.getElementById('rd-iv-new');
+		var newRace = document.getElementById('rd-newrace');
+		var townBox = document.getElementById('rd-nr-town');
+		var search = document.getElementById('rd-iv-search');
+		var radius = document.getElementById('rd-iv-radius');
+		var near = picker.querySelector('.rd-picker__near');
+		var results = picker.querySelector('.rd-picker__list');
+		var chosenList = picker.querySelector('.rd-picker__chosen');
+		var more = picker.querySelector('.rd-picker__more');
+		var countEl = picker.querySelector('.rd-picker__count span');
+		var raceOrigin = raceId.dataset.lat ? [raceId.dataset.lat, raceId.dataset.lng] : null;
+		var townOrigin = null;
+		var page = 1, seq = 0, timer = null;
+
+		function origin() { return isNew.checked ? townOrigin : raceOrigin; }
+		function chosenIds() { return $$('input[name="athletes[]"]', chosenList).map(function (i) { return i.value; }); }
+		function updateCount() {
+			var n = chosenIds().length;
 			countEl.textContent = n;
-			rows.forEach(function (r) {
-				var box = r.querySelector('input');
-				box.disabled = !box.checked && n >= max;
+			$$('input[type=checkbox]', results).forEach(function (b) { b.disabled = !b.checked && n >= max; });
+		}
+		function addChosen(a) {
+			if (chosenIds().indexOf(String(a.id)) !== -1 || chosenIds().length >= max) { return; }
+			var li = el('li'); li.dataset.id = a.id;
+			li.appendChild(document.createTextNode(a.name + ' '));
+			var x = el('button', null, '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + a.name);
+			li.appendChild(x);
+			var h = el('input'); h.type = 'hidden'; h.name = 'athletes[]'; h.value = a.id;
+			li.appendChild(h);
+			chosenList.appendChild(li);
+		}
+		function removeChosen(id) {
+			$$('li', chosenList).forEach(function (li) { if (li.dataset.id === String(id)) { li.remove(); } });
+			$$('input[type=checkbox]', results).forEach(function (b) { if (b.value === String(id)) { b.checked = false; } });
+			updateCount();
+		}
+		chosenList.addEventListener('click', function (e) {
+			if (e.target.tagName === 'BUTTON') { removeChosen(e.target.parentNode.dataset.id); }
+		});
+
+		function athleteRow(a) {
+			var label = el('label');
+			var box = el('input'); box.type = 'checkbox'; box.value = a.id;
+			box.checked = chosenIds().indexOf(String(a.id)) !== -1;
+			box.addEventListener('change', function () {
+				if (box.checked) { addChosen(a); } else { removeChosen(a.id); }
+				updateCount();
+			});
+			label.appendChild(box);
+			var text = el('span', null, a.name + ' ');
+			var meta = [a.club, a.events].filter(Boolean).join(' · ');
+			var small = el('small', null, meta);
+			if (origin()) {
+				small.appendChild(el('b', 'rd-picker__miles', typeof a.club_km === 'number' ? ' · club about ' + Math.max(1, Math.round(a.club_km * 0.621)) + ' miles away' : ' · club location not known'));
+			}
+			text.appendChild(small);
+			label.appendChild(text);
+			return label;
+		}
+
+		// Load a page of athletes: nearest to the race first when we know where it is, otherwise A–Z.
+		function load(append) {
+			var o = origin(), q = search.value.trim();
+			near.hidden = !o;
+			if (!append) { page = 1; }
+			var mine = ++seq;
+			api('athletes', {
+				q: q.length >= 2 ? q : '',
+				near: o ? o[0] + ',' + o[1] : '',
+				radius: o ? Math.round(parseInt(radius.value, 10) * 1.609) : '',
+				sort: o ? 'distance' : '',
+				per_page: 20,
+				page: page
+			}).then(function (list) {
+				if (mine !== seq) { return; }
+				if (!append) { results.textContent = ''; }
+				if (!list.length && !append) {
+					results.appendChild(el('p', 'muted', q ? 'No athletes match that search.' : 'No athletes within that distance. Try a wider distance or search by name.'));
+				}
+				list.forEach(function (a) { results.appendChild(athleteRow(a)); });
+				more.hidden = list.length < 20;
+				updateCount();
+			}).catch(function () {
+				if (mine === seq) { results.textContent = ''; results.appendChild(el('p', 'muted', 'Athletes could not be loaded. Please try again.')); }
 			});
 		}
-		function raceChanged() {
-			var isNew = raceSel.value === 'new';
-			newRace.hidden = !isNew;
-			document.getElementById('rd-nr-name').required = isNew;
-			origin = isNew ? originFrom(townSel) : originFrom(raceSel);
-			render();
-		}
-		raceSel.addEventListener('change', raceChanged);
-		townSel.addEventListener('change', raceChanged);
-		radius.addEventListener('change', render);
-		search.addEventListener('input', render);
-		list.addEventListener('change', update);
-		raceChanged();
+		more.querySelector('button').addEventListener('click', function () { page++; load(true); });
+		search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { load(false); }, 250); });
+		radius.addEventListener('change', function () { load(false); });
+
+		lookup(raceBox, {
+			hidden: raceId,
+			source: function (q) { return api('races/search', { q: q }); },
+			empty: 'No upcoming race with that name. Tick "My race isn\'t listed" below to add it.',
+			onPick: function (r) {
+				raceOrigin = r && r.lat !== null ? [r.lat, r.lng] : null;
+				if (r) { isNew.checked = false; isNew.dispatchEvent(new Event('change')); }
+				load(false);
+			}
+		});
+		lookup(townBox, {
+			source: function (q) { return api('towns', { q: q }); },
+			label: function (t) { return t.name; },
+			sub: function () { return ''; },
+			empty: 'Not in our list: just type the town',
+			onPick: function (t) { townOrigin = [t.lat, t.lng]; load(false); }
+		});
+		townBox.addEventListener('input', function () { if (townOrigin) { townOrigin = null; load(false); } });
+
+		isNew.addEventListener('change', function () {
+			newRace.hidden = !isNew.checked;
+			document.getElementById('rd-nr-name').required = isNew.checked;
+			raceBox.disabled = isNew.checked;
+			load(false);
+		});
+		picker.closest('form').addEventListener('submit', function (e) {
+			if (!isNew.checked && !raceId.value) {
+				e.preventDefault();
+				raceBox.focus();
+				raceBox.setCustomValidity('Choose your race from the list, or tick "My race isn\'t listed".');
+				raceBox.reportValidity();
+			}
+		});
+		raceBox.addEventListener('input', function () { raceBox.setCustomValidity(''); });
+
+		updateCount();
+		load(false);
 	}
 })();

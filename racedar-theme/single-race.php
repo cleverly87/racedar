@@ -93,6 +93,9 @@ while ( have_posts() ) :
 				<?php else : ?>
 					<p class="empty" style="margin-top:16px">Past results haven't been added for this race yet.</p>
 				<?php endif; ?>
+				<?php $results_url = get_post_meta( $id, 'rd_results_url', true ); if ( $results_url ) : ?>
+					<p style="margin:12px 0 0"><a class="rd-btn" href="<?php echo esc_url( $results_url ); ?>" target="_blank" rel="nofollow noopener">Full results ↗</a></p>
+				<?php endif; ?>
 			</section>
 
 			<aside>

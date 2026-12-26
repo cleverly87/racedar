@@ -83,7 +83,7 @@ jobs:
       - name: Refresh WordPress
         run: |
           ssh -i ~/.ssh/deploy_key -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "cd '${TARGET_PATH}' && (wp rewrite flush && wp cache flush) || echo 'WP-CLI not available: flush permalinks in Settings → Permalinks if pages 404.'"
+            "cd '${TARGET_PATH}' && (wp racedar upgrade && wp rewrite flush && wp cache flush) || echo 'WP-CLI not available: flush permalinks in Settings → Permalinks if pages 404.'"
 
       - name: Remove key
         if: always()

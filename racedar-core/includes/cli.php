@@ -4,6 +4,8 @@
  *
  *   wp racedar import <clubs|sources|races|athletes> <file.csv> [--dry-run]
  *   wp racedar check [<source-id>]     Run the source checker now (all due sources, or one).
+ *   wp racedar upgrade                 Create or update racedar's database tables and rebuild the race index (run by the deploy).
+ *   wp racedar reindex                 Rebuild the race index (the finder's search table) from the races.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -33,4 +35,15 @@ WP_CLI::add_command( 'racedar check', function ( $args ) {
 	}
 	racedar_check_due_sources();
 	WP_CLI::success( 'Checker run complete. See Sources in the admin for results.' );
+} );
+
+WP_CLI::add_command( 'racedar upgrade', function () {
+	racedar_maybe_upgrade( true );
+	WP_CLI::success( 'racedar tables are up to date and the race index has been rebuilt.' );
+} );
+
+WP_CLI::add_command( 'racedar reindex', function () {
+	racedar_reindex_races();
+	global $wpdb;
+	WP_CLI::success( sprintf( 'Race index rebuilt: %d published races.', (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . racedar_index_table() ) ) ); // phpcs:ignore WordPress.DB
 } );

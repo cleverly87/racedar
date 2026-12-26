@@ -2,9 +2,16 @@
 /**
  * Data API.
  *
- * Public (read-only, cached):
- *   GET /wp-json/racedar/v1/races      ?region=slug&type=slug&month=1-12&near=lat,lng&radius=km&fast=1&limit=n
- *   GET /wp-json/racedar/v1/athletes   ?club=ID
+ * Public (read-only, cached). Lists are paged: page=n&per_page=n (max 100), with the totals in the
+ * X-WP-Total and X-WP-TotalPages headers. Filters are applied before paging, so they search everything.
+ *   GET /wp-json/racedar/v1/races         ?region=slug&type=slug&month=YYYY-MM|1-12&from=YYYY-MM-DD&to=YYYY-MM-DD
+ *                                         &near=lat,lng&radius=km&sort=date|distance&fast=1&pro=1
+ *   GET /wp-json/racedar/v1/athletes      ?q=name, club or event&club=ID&near=lat,lng&radius=km (0 = any)&sort=name|distance
+ *   GET /wp-json/racedar/v1/races/search  ?q=name   Upcoming races by name (search boxes)
+ *   GET /wp-json/racedar/v1/towns         ?q=name   Towns with a club position (search boxes)
+ *
+ * Admin (signed in, can edit that content):
+ *   GET /wp-json/racedar/v1/lookup        ?type=club|rd_source|athlete|race&q=name
  *
  * Bot (needs the racedar_bot capability, via an Application Password):
  *   GET  /wp-json/racedar/v1/sources/due
@@ -27,6 +34,30 @@ add_action( 'rest_api_init', function () {
 		'methods'             => 'GET',
 		'callback'            => 'racedar_rest_athletes',
 		'permission_callback' => '__return_true',
+	) );
+
+	register_rest_route( $ns, '/races/search', array(
+		'methods'             => 'GET',
+		'callback'            => 'racedar_rest_race_search',
+		'permission_callback' => '__return_true',
+	) );
+
+	register_rest_route( $ns, '/towns', array(
+		'methods'             => 'GET',
+		'callback'            => 'racedar_rest_towns',
+		'permission_callback' => '__return_true',
+	) );
+
+	register_rest_route( $ns, '/lookup', array(
+		'methods'             => 'GET',
+		'callback'            => 'racedar_rest_lookup',
+		'args'                => array(
+			'type' => array( 'required' => true, 'enum' => array( 'club', 'rd_source', 'athlete', 'race' ) ),
+		),
+		'permission_callback' => function ( WP_REST_Request $req ) {
+			$type = get_post_type_object( (string) $req['type'] );
+			return $type && current_user_can( $type->cap->edit_posts );
+		},
 	) );
 
 	$bot = fn() => current_user_can( 'racedar_bot' ) || current_user_can( 'racedar_manage' );
@@ -100,70 +131,36 @@ function racedar_race_data( $post ) {
 	);
 }
 
+/**
+ * Races, filtered and paged in the database (see racedar_find_races). The body is the list of races
+ * on the requested page; the X-WP-Total and X-WP-TotalPages headers give the number of matches and pages.
+ */
 function racedar_rest_races( WP_REST_Request $req ) {
-	$args = array(
-		'region' => sanitize_title( (string) $req['region'] ),
-		'type'   => sanitize_title( (string) $req['type'] ),
-		'month'  => absint( $req['month'] ),
-		'near'   => preg_match( '/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/', (string) $req['near'] ) ? (string) $req['near'] : '',
-		'radius' => min( 400, max( 1, absint( $req['radius'] ?: 50 ) ) ),
-		'fast'   => (bool) $req['fast'],
-		'pro'    => (bool) $req['pro'],
-		'limit'  => min( 500, max( 1, absint( $req['limit'] ?: 500 ) ) ),
-	);
+	$args   = racedar_race_args( $req->get_query_params() );
 	$key    = racedar_cache_key( 'races', $args );
-	$cached = get_transient( $key );
-	if ( false !== $cached ) {
-		return rest_ensure_response( $cached );
-	}
-
-	$tax = array();
-	if ( $args['region'] ) {
-		$tax[] = array( 'taxonomy' => 'region', 'field' => 'slug', 'terms' => $args['region'], 'include_children' => true );
-	}
-	if ( $args['type'] ) {
-		$tax[] = array( 'taxonomy' => 'race_type', 'field' => 'slug', 'terms' => $args['type'] );
-	}
-	$meta = array( array( 'key' => 'rd_sort_date', 'value' => gmdate( 'Y-m-d', strtotime( '-1 day' ) ), 'compare' => '>=' ) );
-	if ( $args['fast'] ) {
-		$meta[] = array( 'key' => 'rd_fast', 'value' => 1 );
-	}
-	// Pro races live in their own section: left out unless asked for with ?pro=1.
-	$meta[] = racedar_pro_meta_query( $args['pro'] );
-	$posts = get_posts( array(
-		'post_type'      => 'race',
-		'post_status'    => 'publish',
-		'posts_per_page' => 1000,
-		'tax_query'      => $tax,
-		'meta_query'     => $meta,
-		'meta_key'       => 'rd_sort_date',
-		'orderby'        => 'meta_value',
-		'order'          => 'ASC',
-	) );
-
-	$out = array();
-	foreach ( $posts as $p ) {
-		$r = racedar_race_data( $p );
-		if ( $args['month'] && $r['month'] !== $args['month'] ) {
-			continue;
-		}
-		if ( $args['near'] ) {
-			if ( null === $r['lat'] ) {
-				continue;
+	$result = get_transient( $key );
+	if ( false === $result ) {
+		$found  = racedar_find_races( $args );
+		$items  = array();
+		foreach ( $found['ids'] as $id ) {
+			$r = racedar_race_data( get_post( $id ) );
+			if ( isset( $found['distance_km'][ $id ] ) ) {
+				$r['distance_km'] = $found['distance_km'][ $id ];
 			}
-			list( $lat, $lng ) = array_map( 'floatval', explode( ',', $args['near'] ) );
-			$r['distance_km'] = round( racedar_distance_km( $lat, $lng, $r['lat'], $r['lng'] ), 1 );
-			if ( $r['distance_km'] > $args['radius'] ) {
-				continue;
-			}
+			$items[] = $r;
 		}
-		$out[] = $r;
-		if ( count( $out ) >= $args['limit'] ) {
-			break;
-		}
+		$result = array( 'items' => $items, 'total' => $found['total'], 'pages' => $found['pages'] );
+		set_transient( $key, $result, HOUR_IN_SECONDS );
 	}
-	set_transient( $key, $out, HOUR_IN_SECONDS );
-	return rest_ensure_response( $out );
+	return racedar_paged_response( $result );
+}
+
+/** A list response with the standard WordPress paging headers. */
+function racedar_paged_response( array $result ) {
+	$response = rest_ensure_response( $result['items'] );
+	$response->header( 'X-WP-Total', (string) (int) $result['total'] );
+	$response->header( 'X-WP-TotalPages', (string) (int) $result['pages'] );
+	return $response;
 }
 
 /** One athlete as API data (published profiles only). */
@@ -193,18 +190,102 @@ function racedar_athlete_data( $post ) {
 	);
 }
 
+/**
+ * Athletes, searched and paged (see racedar_find_athletes). With near=lat,lng each athlete gets
+ * club_km: how far their club is from that point (we go by club, as we don't know where athletes live).
+ */
 function racedar_rest_athletes( WP_REST_Request $req ) {
-	$club = absint( $req['club'] );
-	$key  = racedar_cache_key( 'athletes', array( $club ) );
-	if ( false !== ( $cached = get_transient( $key ) ) ) {
-		return rest_ensure_response( $cached );
+	$args   = racedar_athlete_args( $req->get_query_params() );
+	$key    = racedar_cache_key( 'athletes', $args );
+	$result = get_transient( $key );
+	if ( false === $result ) {
+		$found = racedar_find_athletes( $args );
+		$items = array();
+		foreach ( $found['ids'] as $id ) {
+			$a = racedar_athlete_data( get_post( $id ) );
+			if ( $args['near'] ) {
+				$a['club_km'] = $found['distance_km'][ $id ] ?? null;
+			}
+			$items[] = $a;
+		}
+		$result = array( 'items' => $items, 'total' => $found['total'], 'pages' => $found['pages'] );
+		set_transient( $key, $result, HOUR_IN_SECONDS );
 	}
-	$q = array( 'post_type' => 'athlete', 'post_status' => 'publish', 'posts_per_page' => 1000, 'orderby' => 'title', 'order' => 'ASC' );
-	if ( $club ) {
-		$q['meta_query'] = array( array( 'key' => 'rd_club_id', 'value' => $club ) );
+	return racedar_paged_response( $result );
+}
+
+/** Public: upcoming races (pro included) whose name matches, for the "Which race?" search boxes. */
+function racedar_rest_race_search( WP_REST_Request $req ) {
+	$q = mb_substr( sanitize_text_field( (string) $req['q'] ), 0, 100 );
+	if ( mb_strlen( $q ) < 2 ) {
+		return rest_ensure_response( array() );
 	}
-	$out = array_map( 'racedar_athlete_data', get_posts( $q ) );
+	$key = racedar_cache_key( 'race_search', array( $q, (bool) $req['pro'] ) );
+	if ( false !== ( $out = get_transient( $key ) ) ) {
+		return rest_ensure_response( $out );
+	}
+	global $wpdb;
+	$table = racedar_index_table();
+	$pro   = $req['pro'] ? ' AND i.pro = 1' : '';
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names are ours
+	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT i.race_id FROM {$table} i JOIN {$wpdb->posts} p ON p.ID = i.race_id WHERE i.sort_date >= %s{$pro} AND p.post_title LIKE %s ORDER BY i.sort_date ASC LIMIT 20", wp_date( 'Y-m-d' ), '%' . $wpdb->esc_like( $q ) . '%' ) );
+	$out = array();
+	foreach ( $ids as $id ) {
+		$lat   = get_post_meta( $id, 'rd_lat', true );
+		$lng   = get_post_meta( $id, 'rd_lng', true );
+		$out[] = array(
+			'id'    => (int) $id,
+			'label' => racedar_invite_race_label( get_post( $id ) ),
+			'lat'   => is_numeric( $lat ) ? (float) $lat : null,
+			'lng'   => is_numeric( $lng ) ? (float) $lng : null,
+		);
+	}
 	set_transient( $key, $out, HOUR_IN_SECONDS );
+	return rest_ensure_response( $out );
+}
+
+/** Public: towns that have a club with a map position, for "nearest town" search boxes. */
+function racedar_rest_towns( WP_REST_Request $req ) {
+	$q = mb_substr( sanitize_text_field( (string) $req['q'] ), 0, 100 );
+	if ( mb_strlen( $q ) < 2 ) {
+		return rest_ensure_response( array() );
+	}
+	$key = racedar_cache_key( 'towns', array( $q ) );
+	if ( false === ( $out = get_transient( $key ) ) ) {
+		$out = racedar_find_towns( $q );
+		set_transient( $key, $out, HOUR_IN_SECONDS );
+	}
+	return rest_ensure_response( $out );
+}
+
+/** Admin: search clubs, sources, athletes or races by name (drafts included) for the edit screens. */
+function racedar_rest_lookup( WP_REST_Request $req ) {
+	$q     = mb_substr( sanitize_text_field( (string) $req['q'] ), 0, 100 );
+	$posts = get_posts( array(
+		'post_type'      => $req['type'],
+		'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+		's'              => $q,
+		'search_columns' => array( 'post_title' ),
+		'posts_per_page' => 20,
+		'orderby'        => 'title',
+		'order'          => 'ASC',
+		'no_found_rows'  => true,
+	) );
+	$out = array();
+	foreach ( $posts as $p ) {
+		$sub = array();
+		if ( 'club' === $p->post_type ) {
+			$sub[] = get_post_meta( $p->ID, 'rd_town', true );
+		} elseif ( 'athlete' === $p->post_type && ( $club = (int) get_post_meta( $p->ID, 'rd_club_id', true ) ) ) {
+			$sub[] = get_the_title( $club );
+		} elseif ( 'race' === $p->post_type ) {
+			$sub[] = get_post_meta( $p->ID, 'rd_date', true );
+		}
+		if ( 'publish' !== $p->post_status ) {
+			$sub[] = get_post_status_object( $p->post_status )->label ?? $p->post_status;
+		}
+		$out[] = array( 'id' => $p->ID, 'label' => $p->post_title, 'sub' => implode( ' · ', array_filter( $sub ) ) );
+	}
 	return rest_ensure_response( $out );
 }
 
