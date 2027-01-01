@@ -7,7 +7,7 @@ name: Deploy
 on:
   push:
     branches: [main]
-    paths: ['racedar-core/**', 'racedar-theme/**', 'scripts/**', '.github/workflows/deploy.yml']
+    paths: ['finalap-core/**', 'finalap-theme/**', 'scripts/**', '.github/workflows/deploy.yml']
   workflow_dispatch:
     inputs:
       target:
@@ -34,12 +34,12 @@ jobs:
           php-version: '8.2'
           tools: none
       - name: PHP syntax check
-        run: find racedar-core racedar-theme -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find finalap-core finalap-theme -name '*.php' -print0 | xargs -0 -n1 php -l
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: JavaScript syntax check
-        run: node --check racedar-theme/assets/js/racedar.js
+        run: node --check finalap-theme/assets/js/finalap.js
 
   deploy:
     needs: check
@@ -77,13 +77,13 @@ jobs:
         run: |
           SSH="ssh -i ~/.ssh/deploy_key -p ${{ secrets.SSH_PORT }}"
           DEST="${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${TARGET_PATH}"
-          rsync -az --delete -e "$SSH" racedar-core/  "$DEST/wp-content/plugins/racedar-core/"
-          rsync -az --delete -e "$SSH" --exclude 'README.md' racedar-theme/ "$DEST/wp-content/themes/racedar/"
+          rsync -az --delete -e "$SSH" finalap-core/  "$DEST/wp-content/plugins/finalap-core/"
+          rsync -az --delete -e "$SSH" --exclude 'README.md' finalap-theme/ "$DEST/wp-content/themes/finalap/"
 
       - name: Refresh WordPress
         run: |
           ssh -i ~/.ssh/deploy_key -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "cd '${TARGET_PATH}' && (wp racedar upgrade && wp rewrite flush && wp cache flush) || echo 'WP-CLI not available: flush permalinks in Settings → Permalinks if pages 404.'"
+            "cd '${TARGET_PATH}' && (wp finalap upgrade && wp rewrite flush && wp cache flush) || echo 'WP-CLI not available: flush permalinks in Settings → Permalinks if pages 404.'"
 
       - name: Remove key
         if: always()

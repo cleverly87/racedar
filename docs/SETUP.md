@@ -1,6 +1,6 @@
 # Infrastructure setup checklist
 
-This is the one-off setup for racedar. Work through it top to bottom. Most steps take a few minutes.
+This is the one-off setup for finalap. Work through it top to bottom. Most steps take a few minutes.
 
 ## What you're setting up
 
@@ -23,14 +23,14 @@ Other sites (personal site, psychskills, UK policy site) can be added to the sam
 
 ## 2. Domain (Namecheap)
 
-- [ ] In Krystal cPanel, add the racedar domain (Domains → Create a New Domain). Give it its own folder, e.g. `racedar.co.uk`.
+- [ ] In Krystal cPanel, add the finalap domain (Domains → Create a New Domain). Give it its own folder, e.g. `finalap.co.uk`.
 - [ ] In Namecheap → Domain List → Manage → Nameservers, choose **Custom DNS** and enter Krystal's nameservers (listed in your Krystal welcome email).
   - Or keep Namecheap DNS and add an `A` record for `@` and `www` pointing at your Krystal server IP.
 - [ ] Wait for DNS to update (usually under an hour, can take up to 24).
 
 ## 3. WordPress (live and staging)
 
-- [ ] In cPanel → WordPress Manager (Softaculous), install WordPress into the racedar domain folder.
+- [ ] In cPanel → WordPress Manager (Softaculous), install WordPress into the finalap domain folder.
   - Admin username: something other than `admin`. Strong password. Use a site-specific email such as `admin@your-domain`.
 - [ ] Create a staging copy: in WordPress Manager use **Staging**, or create a subdomain `staging.your-domain` with a second install.
 - [ ] Hide staging from search engines: Settings → Reading → *Discourage search engines* (staging only).
@@ -42,21 +42,21 @@ Other sites (personal site, psychskills, UK policy site) can be added to the sam
 On your own computer:
 
 ```bash
-ssh-keygen -t ed25519 -C "racedar-deploy" -f ~/.ssh/racedar_deploy
+ssh-keygen -t ed25519 -C "finalap-deploy" -f ~/.ssh/finalap_deploy
 ```
 
-- [ ] In cPanel → SSH Access → Manage SSH Keys → **Import Key**: paste the contents of `racedar_deploy.pub`, then **Authorize** it.
+- [ ] In cPanel → SSH Access → Manage SSH Keys → **Import Key**: paste the contents of `finalap_deploy.pub`, then **Authorize** it.
 - [ ] Test it:
 
 ```bash
-ssh -i ~/.ssh/racedar_deploy -p YOUR_PORT CPANEL_USER@SERVER_HOST "wp --info"
+ssh -i ~/.ssh/finalap_deploy -p YOUR_PORT CPANEL_USER@SERVER_HOST "wp --info"
 ```
 
 If `wp --info` prints details, WP-CLI is available (Krystal includes it).
 
 ## 5. GitHub
 
-- [ ] Create a **private** repo called `racedar` and push this folder to it.
+- [ ] Create a **private** repo called `finalap` and push this folder to it.
 - [ ] Repo → Settings → Secrets and variables → Actions → add these secrets:
 
 | Secret | Value |
@@ -64,7 +64,7 @@ If `wp --info` prints details, WP-CLI is available (Krystal includes it).
 | `SSH_HOST` | Krystal server hostname |
 | `SSH_PORT` | SSH port from cPanel |
 | `SSH_USER` | cPanel username |
-| `SSH_KEY` | Contents of the **private** key `~/.ssh/racedar_deploy` |
+| `SSH_KEY` | Contents of the **private** key `~/.ssh/finalap_deploy` |
 | `STAGING_PATH` | Full path to the staging WordPress folder, e.g. `/home/USER/staging.your-domain` |
 | `PRODUCTION_PATH` | Full path to the live WordPress folder, e.g. `/home/USER/your-domain` |
 | `SSH_KNOWN_HOSTS` | The server's identity, so deploys can't be sent to a fake server. How to get it: `docs/SECURITY.md` step 5 |
@@ -74,7 +74,7 @@ If `wp --info` prints details, WP-CLI is available (Krystal includes it).
 ## 6. First deploy
 
 - [ ] Push to `main`. The **Deploy** workflow lints the code and copies the plugin and theme to **staging**.
-- [ ] On staging: Plugins → activate **racedar core**. Appearance → Themes → activate **racedar**.
+- [ ] On staging: Plugins → activate **finalap core**. Appearance → Themes → activate **finalap**.
 - [ ] Check staging looks right, then run **Deploy** manually (Actions → Deploy → Run workflow → `production`) and approve it.
 - [ ] Activate the plugin and theme on the live site.
 
@@ -95,26 +95,26 @@ WordPress sends the correction requests, race submissions and red-source alerts 
 
 - [ ] Create a mailbox in cPanel, e.g. `hello@your-domain`.
 - [ ] Install **WP Mail SMTP** (free) and point it at that mailbox so emails don't land in spam.
-- [ ] In WordPress → Settings → racedar, set the email address that receives requests and alerts.
+- [ ] In WordPress → Settings → finalap, set the email address that receives requests and alerts.
 
 ## 9. First data load
 
 See `docs/DATA.md` for the file formats. Run on **staging first**, always with `--dry-run` before the real run. Order matters:
 
 ```bash
-wp racedar import clubs   data/clubs-wales.csv    --dry-run
-wp racedar import sources data/sources-wales.csv  --dry-run
-wp racedar import races   data/races-wales.csv    --dry-run
-wp racedar import athletes data/athletes.csv      --dry-run
+wp finalap import clubs   data/clubs-wales.csv    --dry-run
+wp finalap import sources data/sources-wales.csv  --dry-run
+wp finalap import races   data/races-wales.csv    --dry-run
+wp finalap import athletes data/athletes.csv      --dry-run
 ```
 
-Then run each again without `--dry-run`. Or use the **Import data** workflow in GitHub Actions, which takes a database backup first. No SSH? The same importers are under **Tools → racedar import** in the WordPress admin.
+Then run each again without `--dry-run`. Or use the **Import data** workflow in GitHub Actions, which takes a database backup first. No SSH? The same importers are under **Tools → finalap import** in the WordPress admin.
 
 ## 10. Bot user (for GitHub-run scrapers, later)
 
-- [ ] Users → Add New → username `racedar-bot`, role **racedar bot**.
+- [ ] Users → Add New → username `finalap-bot`, role **finalap bot**.
 - [ ] Edit that user → **Application Passwords** → create one called `github`.
-- [ ] Save it as a GitHub secret `RACEDAR_BOT_AUTH` in the form `racedar-bot:xxxx xxxx xxxx xxxx`.
+- [ ] Save it as a GitHub secret `FINALAP_BOT_AUTH` in the form `finalap-bot:xxxx xxxx xxxx xxxx`.
 
 The bot role can only update sources and create **draft** races. It can't publish, delete or change settings.
 
@@ -124,7 +124,7 @@ The bot role can only update sources and create **draft** races. It can't publis
 
 ## 11. Security
 
-- [ ] Work through `docs/SECURITY.md`. Most of it is one-off ticks; **Settings → racedar → Security checklist** shows what's left on each WordPress install.
+- [ ] Work through `docs/SECURITY.md`. Most of it is one-off ticks; **Settings → finalap → Security checklist** shows what's left on each WordPress install.
 
 ## 12. Before launch
 

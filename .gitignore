@@ -9,5 +9,5 @@ node_modules/
 .vscode/
 
 # Added at deploy time by scripts/vendor.sh
-racedar-theme/assets/vendor/
-racedar-theme/assets/fonts/*.woff2
+finalap-theme/assets/vendor/
+finalap-theme/assets/fonts/*.woff2

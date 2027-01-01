@@ -1,29 +1,29 @@
 # Security
 
-racedar holds very little worth stealing: public race data, public athlete times, and no user accounts. The main risks are someone taking over the site (defacing it or using it to spread malware), spam through the forms, and losing data. This setup follows WordPress's own hardening guidance and the OWASP Top 10, in four layers.
+finalap holds very little worth stealing: public race data, public athlete times, and no user accounts. The main risks are someone taking over the site (defacing it or using it to spread malware), spam through the forms, and losing data. This setup follows WordPress's own hardening guidance and the OWASP Top 10, in four layers.
 
 | Layer | Who does it |
 |---|---|
-| Code (headers, login lockout, forms, safe links) | Built into racedar core, nothing to do |
+| Code (headers, login lockout, forms, safe links) | Built into finalap core, nothing to do |
 | WordPress settings and plugins | You, once, from the checklist below |
 | Hosting (Krystal) and domain (Namecheap) | You, once |
 | GitHub and deploys | You, once |
 
-**Settings → racedar → Security checklist** shows ticks and crosses for the WordPress items, so you can see at a glance what's left.
+**Settings → finalap → Security checklist** shows ticks and crosses for the WordPress items, so you can see at a glance what's left.
 
 ---
 
 ## 1. Already built into the code
 
 - **Security headers** on every page: no MIME sniffing, no framing by other sites, tight referrer policy, browser features limited to location (for "races near you").
-- **Content Security Policy**: only racedar's own scripts, the map tiles and YouTube embeds can load. Starts in report-only mode (see step 3.4).
+- **Content Security Policy**: only finalap's own scripts, the map tiles and YouTube embeds can load. Starts in report-only mode (see step 3.4).
 - **HSTS** (always use HTTPS) as a switch in Settings, once HTTPS is proven.
 - **Map library and fonts self-hosted**: the deploy copies them from npm, which checks each package's integrity hash. Visitors load nothing from Google or a CDN.
 - **Dashboard file editor off**, so a stolen password can't be used to edit code. Code only changes through GitHub.
 - **XML-RPC off**, an old remote-publishing interface that's a favourite brute-force target.
 - **Usernames hidden** from author pages, the REST API, oEmbed and sitemaps.
 - **Login lockout**: 5 wrong passwords locks that visitor out for 15 minutes, and error messages don't say whether the username exists.
-- **Application passwords** only for the racedar bot account.
+- **Application passwords** only for the finalap bot account.
 - **Forms**: WordPress nonces, a hidden honeypot field, 5 sends per 10 minutes per visitor, all input cleaned and all output escaped. No CAPTCHA, so no third-party tracking.
 - **No IP addresses stored**. Rate limits use a salted hash that expires within minutes.
 - **Outbound links** (`/go/…`) only ever go to the address saved on the race, so they can't be abused to send people to a scam site.
@@ -35,7 +35,7 @@ racedar holds very little worth stealing: public race data, public athlete times
 - [ ] **Password manager** for every login below. A unique, long password for each.
 - [ ] **Two-factor login everywhere**: Krystal, Namecheap, GitHub, your email, and WordPress (step 3.1).
 - [ ] **Namecheap**: turn on **Registrar Lock** for the domain so it can't be transferred away.
-- [ ] The email account that receives racedar alerts is the key to everything else, so give it 2FA too.
+- [ ] The email account that receives finalap alerts is the key to everything else, so give it 2FA too.
 
 ## 3. WordPress (each install: live and staging)
 
@@ -54,7 +54,7 @@ define( 'WP_DEBUG_DISPLAY', false );
 define( 'DISABLE_WP_CRON', true );          // from SETUP step 7
 define( 'WP_AUTO_UPDATE_CORE', 'minor' );   // security releases install themselves
 // Only if you put Cloudflare in front of the site (step 4.4):
-// define( 'RACEDAR_BEHIND_CLOUDFLARE', true );
+// define( 'FINALAP_BEHIND_CLOUDFLARE', true );
 ```
 
 - [ ] Set `wp-config.php` permissions to **600** (File Manager → Permissions).
@@ -65,7 +65,7 @@ define( 'WP_AUTO_UPDATE_CORE', 'minor' );   // security releases install themsel
 
 ### 3.4 Content Security Policy
 - [ ] On **staging**, browse every page type (home, Find a race with the map, a race page, Pro races, Local legends, the forms) with the browser console open.
-- [ ] If there are no `Content-Security-Policy` warnings, set **Settings → racedar → Content Security Policy** to **Enforce**. Then do the same on live.
+- [ ] If there are no `Content-Security-Policy` warnings, set **Settings → finalap → Content Security Policy** to **Enforce**. Then do the same on live.
 - [ ] After a week of trouble-free HTTPS, tick **HSTS**.
 
 ### 3.5 Plugins
@@ -96,7 +96,7 @@ Krystal keeps its own backups, but keep a copy somewhere else too.
 Adds a firewall, bot filtering and protection from traffic floods. Worth doing once the site gets real traffic.
 - [ ] Move the domain's DNS to Cloudflare (it replaces Namecheap DNS; the domain stays registered at Namecheap).
 - [ ] SSL mode **Full (strict)**, **Always use HTTPS** on.
-- [ ] Add `RACEDAR_BEHIND_CLOUDFLARE` to wp-config.php (step 3.2) so rate limits see real visitors rather than Cloudflare.
+- [ ] Add `FINALAP_BEHIND_CLOUDFLARE` to wp-config.php (step 3.2) so rate limits see real visitors rather than Cloudflare.
 
 ### 4.5 Uptime
 - [ ] A free uptime monitor (e.g. UptimeRobot) checking the home page every 5 minutes, alerting your email.
@@ -118,7 +118,7 @@ ssh-keyscan -p YOUR_PORT SERVER_HOST
 
 ## 6. Personal data
 
-racedar is built to hold as little as possible: public race data, public athlete times, and athlete consent recorded as a tick. Forms email you and store nothing.
+finalap is built to hold as little as possible: public race data, public athlete times, and athlete consent recorded as a tick. Forms email you and store nothing.
 
 - [ ] Delete form emails once dealt with, as the emails themselves promise.
 - [ ] Write the Privacy page (SETUP step 11).

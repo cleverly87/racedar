@@ -1,7 +1,7 @@
 name: Import data
 
 # Run manually from the Actions tab. Copies the CSVs in data/ to the server (outside the
-# public web folder) and runs the racedar importers. Always try a dry run first.
+# public web folder) and runs the finalap importers. Always try a dry run first.
 # A real run takes a database backup before importing.
 
 on:
@@ -51,7 +51,7 @@ jobs:
       - name: Copy data files (outside the web folder)
         run: |
           rsync -az --delete -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.SSH_PORT }}" data/ \
-            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:racedar-data/"
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:finalap-data/"
 
       - name: Back up, then import
         run: |
@@ -61,11 +61,11 @@ jobs:
           set -e
           cd '${TARGET_PATH}'
           if [ -z "$DRY" ]; then
-            mkdir -p ~/racedar-backups
-            wp db export ~/racedar-backups/before-import-\$(date +%Y%m%d-%H%M%S).sql
-            echo "Backup saved in ~/racedar-backups"
+            mkdir -p ~/finalap-backups
+            wp db export ~/finalap-backups/before-import-\$(date +%Y%m%d-%H%M%S).sql
+            echo "Backup saved in ~/finalap-backups"
           fi
-          run() { echo "== \$1 =="; wp racedar import "\$1" ~/racedar-data/"\$2" $DRY; }
+          run() { echo "== \$1 =="; wp finalap import "\$1" ~/finalap-data/"\$2" $DRY; }
           if [ "$SET" = all ] || [ "$SET" = clubs ];    then run clubs clubs-wales.csv; fi
           if [ "$SET" = all ] || [ "$SET" = sources ];  then run sources sources-wales.csv; fi
           if [ "$SET" = all ] || [ "$SET" = races ];    then run races races-wales.csv; fi

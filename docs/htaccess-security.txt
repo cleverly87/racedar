@@ -5,7 +5,7 @@
 # No folder listings
 Options -Indexes
 
-# XML-RPC is switched off (racedar doesn't use it)
+# XML-RPC is switched off (finalap doesn't use it)
 <Files xmlrpc.php>
 	Require all denied
 </Files>
@@ -20,7 +20,7 @@ RewriteEngine On
 RewriteRule "(^|/)\.(?!well-known/)" - [F]
 
 # Security headers for files WordPress doesn't serve itself (images, CSS, JS)
-# (Pages get their headers from racedar core, so these only apply to static files.)
+# (Pages get their headers from finalap core, so these only apply to static files.)
 <IfModule mod_headers.c>
 	<FilesMatch "\.(css|js|png|jpe?g|gif|webp|avif|svg|ico|woff2?|pdf)$">
 		Header set X-Content-Type-Options "nosniff"
