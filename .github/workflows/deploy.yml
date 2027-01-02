@@ -61,10 +61,15 @@ jobs:
         run: bash scripts/vendor.sh
 
       - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/deploy_key
+          # Strip Windows line endings and stray spaces that break the key when it's pasted in.
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          echo "Key fingerprint (should be SHA256:xXFIsk...):"
+          ssh-keygen -lf ~/.ssh/deploy_key || { echo "::error::SSH_KEY secret is not a valid private key. Re-paste it."; exit 1; }
           # Pin the server's identity so a fake server can't receive the deploy (see docs/SECURITY.md).
           if [ -n "${{ secrets.SSH_KNOWN_HOSTS }}" ]; then
             echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
