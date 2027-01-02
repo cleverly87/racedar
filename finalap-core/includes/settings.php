@@ -15,6 +15,8 @@ add_action( 'admin_init', function () {
 	register_setting( 'finalap', 'finalap_utm', array( 'sanitize_callback' => fn( $v ) => $v ? 1 : 0, 'default' => 1 ) );
 	register_setting( 'finalap', 'finalap_security_email', array( 'sanitize_callback' => 'sanitize_email' ) );
 	register_setting( 'finalap', 'finalap_csp_mode', array( 'sanitize_callback' => fn( $v ) => in_array( $v, array( 'off', 'report', 'enforce' ), true ) ? $v : 'report', 'default' => 'report' ) );
+	register_setting( 'finalap', 'finalap_site_live', array( 'sanitize_callback' => fn( $v ) => $v ? 1 : 0, 'default' => 0 ) );
+	register_setting( 'finalap', 'finalap_pro_enabled', array( 'sanitize_callback' => fn( $v ) => $v ? 1 : 0, 'default' => 0 ) );
 	register_setting( 'finalap', 'finalap_hsts', array( 'sanitize_callback' => fn( $v ) => $v ? 1 : 0, 'default' => 0 ) );
 } );
 
@@ -24,6 +26,21 @@ function finalap_settings_page() {
 		<h1>finalap settings</h1>
 		<form method="post" action="options.php">
 			<?php settings_fields( 'finalap' ); ?>
+			<h2>Launch</h2>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row">Site is live</th>
+					<td><label><input type="checkbox" name="finalap_site_live" value="1" <?php checked( get_option( 'finalap_site_live', 0 ) ); ?> onchange="if(this.checked && !confirm('Open the site to everyone? Visitors and search engines will see it straight away.')){this.checked=false;}"> Open the site to the public</label>
+					<p class="description">While this is off, visitors only see the coming-soon page and search engines are told to stay away. You, editors and race editors see the real site when signed in. The bot can still add races.</p></td>
+				</tr>
+				<tr>
+					<th scope="row">Pro races</th>
+					<td><label><input type="checkbox" name="finalap_pro_enabled" value="1" <?php checked( get_option( 'finalap_pro_enabled', 0 ) ); ?>> Show Pro races to the public</label>
+					<p class="description">While this is off, the Pro races menu item, page, pro race pages and elite entry form are hidden from visitors. Team members can still see and edit them.</p></td>
+				</tr>
+			</table>
+
+			<h2>General</h2>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><label for="finalap_notify_email">Email for requests and alerts</label></th>

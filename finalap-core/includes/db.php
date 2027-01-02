@@ -245,6 +245,7 @@ function finalap_race_args( array $raw ) {
 		'radius'   => min( 400, max( 1, absint( $s( 'radius' ) ) ?: 50 ) ),
 		'fast'     => (bool) $s( 'fast' ),
 		'pro'      => (bool) $s( 'pro' ),
+		'blocked'  => (bool) $s( 'pro' ) && ! finalap_pro_visible(), // Pro races switched off: find nothing
 		'sort'     => 'distance' === $s( 'sort' ) && $near ? 'distance' : 'date',
 		'page'     => max( 1, absint( $s( 'page' ) ) ),
 		'per_page' => min( 100, max( 1, $per_page ?: 25 ) ),
@@ -268,6 +269,9 @@ function finalap_race_where( array $args ) {
 	global $wpdb;
 	$where   = array( $wpdb->prepare( 'i.sort_date >= %s', wp_date( 'Y-m-d', strtotime( '-1 day' ) ) ) );
 	$where[] = $wpdb->prepare( 'i.pro = %d', $args['pro'] ? 1 : 0 );
+	if ( ! empty( $args['blocked'] ) ) {
+		$where[] = '1 = 0';
+	}
 
 	if ( $args['month'] ) {
 		$where[] = $wpdb->prepare( 'i.ym = %s', $args['month'] );

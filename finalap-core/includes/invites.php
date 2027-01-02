@@ -65,7 +65,7 @@ function finalap_invite_form() {
 	$selected = absint( $_GET['athlete'] ?? 0 );
 	$selected = $selected && finalap_is_invitable( $selected ) ? $selected : 0;
 	$race     = absint( $_GET['race'] ?? 0 );
-	$race     = $race && 'race' === get_post_type( $race ) && 'publish' === get_post_status( $race ) ? get_post( $race ) : null;
+	$race     = $race && 'race' === get_post_type( $race ) && 'publish' === get_post_status( $race ) && ( finalap_pro_visible() || ! get_post_meta( $race, 'rd_pro', true ) ) ? get_post( $race ) : null;
 	// phpcs:enable
 	ob_start();
 	?>

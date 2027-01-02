@@ -4,6 +4,12 @@ Every UK race in one place: a race calendar with a map, past top 5 times, a "whe
 
 Built on WordPress: **GitHub holds the code, WordPress is the CMS, Krystal hosts it, Namecheap holds the domain.**
 
+## Coming soon mode and Pro races
+
+The site starts **closed**. Until you tick **Settings → finalap → Site is live**, visitors only see a coming-soon page at every address, the data API and forms refuse them, and search engines are told to stay away. Signed-in administrators, editors and race editors see the real site (with an orange "Coming soon mode" reminder in the top bar), and the bot can still add races. Details: `finalap-core/includes/launch.php`.
+
+**Pro races** are hidden from the public until you tick **Show Pro races** on the same screen. You can still build them while signed in.
+
 ## Try it in WordPress Playground
 
 **[▶ Open finalap in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/cleverly87/finalap/HEAD/blueprint.json)**

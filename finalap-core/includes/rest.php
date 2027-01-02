@@ -220,13 +220,14 @@ function finalap_rest_race_search( WP_REST_Request $req ) {
 	if ( mb_strlen( $q ) < 2 ) {
 		return rest_ensure_response( array() );
 	}
-	$key = finalap_cache_key( 'race_search', array( $q, (bool) $req['pro'] ) );
+	$show_pro = finalap_pro_visible();
+	$key      = finalap_cache_key( 'race_search', array( $q, (bool) $req['pro'], $show_pro ) );
 	if ( false !== ( $out = get_transient( $key ) ) ) {
 		return rest_ensure_response( $out );
 	}
 	global $wpdb;
 	$table = finalap_index_table();
-	$pro   = $req['pro'] ? ' AND i.pro = 1' : '';
+	$pro   = ! $show_pro ? ' AND i.pro = 0' : ( $req['pro'] ? ' AND i.pro = 1' : '' );
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names are ours
 	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT i.race_id FROM {$table} i JOIN {$wpdb->posts} p ON p.ID = i.race_id WHERE i.sort_date >= %s{$pro} AND p.post_title LIKE %s ORDER BY i.sort_date ASC LIMIT 20", wp_date( 'Y-m-d' ), '%' . $wpdb->esc_like( $q ) . '%' ) );
 	$out = array();

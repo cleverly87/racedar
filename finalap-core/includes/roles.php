@@ -30,12 +30,13 @@ function finalap_add_roles() {
 				$role->add_cap( $cap );
 			}
 			$role->add_cap( 'finalap_manage' );
+			$role->add_cap( 'finalap_preview' ); // can see the site while it's in coming-soon mode
 		}
 	}
 
 	remove_role( 'race_editor' );
 	add_role( 'race_editor', 'Race editor', array_fill_keys( array_merge(
-		array( 'read', 'upload_files', 'edit_races', 'edit_others_races', 'edit_published_races', 'publish_races', 'read_private_races', 'delete_races', 'edit_rd_sources', 'edit_others_rd_sources', 'edit_published_rd_sources' )
+		array( 'read', 'finalap_preview', 'upload_files', 'edit_races', 'edit_others_races', 'edit_published_races', 'publish_races', 'read_private_races', 'delete_races', 'edit_rd_sources', 'edit_others_rd_sources', 'edit_published_rd_sources' )
 	), true ) );
 
 	remove_role( 'finalap_bot' );

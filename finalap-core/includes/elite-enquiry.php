@@ -29,6 +29,9 @@ function finalap_pro_races_upcoming() {
 }
 
 function finalap_elite_enquiry_form() {
+	if ( ! finalap_pro_visible() ) {
+		return '';
+	}
 	$selected = absint( $_GET['race'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification -- only preselects
 	ob_start();
 	?>
@@ -59,6 +62,9 @@ function finalap_elite_enquiry_form() {
 }
 
 function finalap_handle_elite_enquiry() {
+	if ( ! finalap_pro_visible() ) {
+		finalap_back( 'error', 'elite' );
+	}
 	$guard = finalap_form_guard( 'finalap_elite' );
 	if ( 'spam' === $guard ) {
 		finalap_back( 'elite', 'elite' );

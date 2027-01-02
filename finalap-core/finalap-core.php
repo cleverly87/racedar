@@ -2,7 +2,7 @@
 /**
  * Plugin Name: finalap core
  * Description: Races, clubs, athletes and fixture sources for finalap, with the nightly source checker, data API, forms and importers.
- * Version: 0.5.0
+ * Version: 0.6.0
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: finalap
@@ -11,11 +11,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FINALAP_VERSION', '0.5.0' );
+define( 'FINALAP_VERSION', '0.6.0' );
 define( 'FINALAP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FINALAP_URL', plugin_dir_url( __FILE__ ) );
 
 require_once FINALAP_DIR . 'includes/helpers.php';
+require_once FINALAP_DIR . 'includes/launch.php';
 require_once FINALAP_DIR . 'includes/db.php';
 require_once FINALAP_DIR . 'includes/search.php';
 require_once FINALAP_DIR . 'includes/assets.php';

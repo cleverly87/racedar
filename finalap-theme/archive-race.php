@@ -227,7 +227,7 @@ foreach ( $finalap_towns as $t ) {
 				</div>
 			</div>
 			<div class="finder__extra rd-card" style="background:var(--orange-soft);border:0">
-				<p style="margin:0 0 12px"><a href="<?php echo esc_url( finalap_page_url( 'pro-races' ) ); ?>" style="font-weight:700">Looking for the elite races? See Pro races →</a></p>
+				<?php if ( finalap_pro_visible_safe() ) : ?><p style="margin:0 0 12px"><a href="<?php echo esc_url( finalap_page_url( 'pro-races' ) ); ?>" style="font-weight:700">Looking for the elite races? See Pro races →</a></p><?php endif; ?>
 				<h3 style="font-size:18px">Organising a race?</h3>
 				<p style="margin:6px 0 12px;color:var(--ink-2)">Add it free. Featured listings put your race at the top of its month and region.</p>
 				<a href="<?php echo esc_url( finalap_add_race_url() ); ?>" style="font-weight:700">Add your race</a>

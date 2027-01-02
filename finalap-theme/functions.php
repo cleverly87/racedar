@@ -119,6 +119,11 @@ add_action( 'wp_head', function () {
 	echo '<link rel="apple-touch-icon" href="' . esc_url( get_theme_file_uri( 'assets/images/finalap-avatar.png' ) ) . '">' . "\n";
 } );
 
+/** Pro races hidden? (Switch under Settings → finalap; the plugin decides.) */
+function finalap_pro_visible_safe() {
+	return function_exists( 'finalap_pro_visible' ) ? finalap_pro_visible() : true;
+}
+
 /** Main navigation items: [label, url, is_current]. */
 function finalap_nav_items() {
 	$page = function ( $slug ) {
@@ -127,7 +132,7 @@ function finalap_nav_items() {
 	};
 	return array(
 		array( 'Find a race', get_post_type_archive_link( 'race' ) ?: home_url( '/races/' ), is_post_type_archive( 'race' ) || ( is_singular( 'race' ) && ! get_post_meta( get_the_ID(), 'rd_pro', true ) ) || is_tax( array( 'race_type', 'region' ) ) ),
-		array( 'Pro races', finalap_page_url( 'pro-races' ), is_page( 'pro-races' ) || ( is_singular( 'race' ) && get_post_meta( get_the_ID(), 'rd_pro', true ) ) ),
+		...( finalap_pro_visible_safe() ? array( array( 'Pro races', finalap_page_url( 'pro-races' ), is_page( 'pro-races' ) || ( is_singular( 'race' ) && get_post_meta( get_the_ID(), 'rd_pro', true ) ) ) ) : array() ),
 		array( 'Local legends', get_post_type_archive_link( 'athlete' ) ?: home_url( '/legends/' ), is_post_type_archive( 'athlete' ) || is_singular( 'athlete' ) ),
 		array( 'Race organisers', finalap_page_url( 'race-organisers' ), is_page( 'race-organisers' ) ),
 		array( 'Injury & science', $page( 'injury-science' ), is_page( 'injury-science' ) ),

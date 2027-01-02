@@ -122,6 +122,12 @@ The bot role can only update sources and create **draft** races. It can't publis
 
 - [ ] GitHub → Settings → Secrets and variables → Actions → **Variables** tab → New repository variable: `DEPLOY_ENABLED` = `true`. Until this is set, pushes to `main` only run the code checks.
 
+## 10c. Keep it closed until launch
+
+- [ ] Leave **Settings → finalap → Site is live** unticked. Check by opening the site in a private/incognito window: you should only see the coming-soon page.
+- [ ] Leave **Show Pro races** unticked until that section is ready.
+- [ ] Give helpers the **Editor** or **Race editor** role (never Administrator), so they can see the site while it's closed but can't change settings or install plugins.
+
 ## 11. Security
 
 - [ ] Work through `docs/SECURITY.md`. Most of it is one-off ticks; **Settings → finalap → Security checklist** shows what's left on each WordPress install.
